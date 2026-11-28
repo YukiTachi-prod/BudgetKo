@@ -14,6 +14,7 @@ import 'budget_analytics_screen.dart';
 import 'expenses_tab.dart';
 import 'group_wallet_screen.dart';
 import 'loans_and_subscriptions_tab.dart';
+import 'main_tab.dart';
 import 'settings_screen.dart';
 import 'temp_group_pool_screen.dart';
 import 'transaction_entry_screen.dart';
@@ -466,32 +467,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
         .fold(0.0, (sum, tx) => sum + tx.amount);
 
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         appBar: AppBar(
-          title: Builder(
-            builder: (context) {
-              final tabController = DefaultTabController.of(context);
-              return AnimatedBuilder(
-                animation: tabController,
-                builder: (context, _) {
-                  const titles = [
-                    'Wallet',
-                    'Expenses',
-                    'Loans & Subs',
-                    'Analytics',
-                  ];
-                  final index = tabController.index;
-                  return Text(
-                    index >= 0 && index < titles.length
-                        ? titles[index]
-                        : 'BudgetKo',
-                  );
-                },
-              );
-            },
-          ),
-          centerTitle: true,
           leadingWidth: 100,
           leading: Padding(
             padding: const EdgeInsets.only(left: 4),
@@ -528,15 +506,16 @@ class _BudgetScreenState extends State<BudgetScreen> {
           bottom: const PreferredSize(
             preferredSize: Size.fromHeight(48),
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 12),
+              padding: EdgeInsets.symmetric(horizontal: 8),
               child: TabBar(
                 isScrollable: false,
-                labelPadding: EdgeInsets.symmetric(horizontal: 4),
+                labelPadding: EdgeInsets.symmetric(horizontal: 2),
                 indicatorPadding: EdgeInsets.symmetric(
                   horizontal: 2,
                   vertical: 6,
                 ),
                 tabs: [
+                  Tab(text: 'Main'),
                   Tab(text: 'Wallet'),
                   Tab(text: 'Expenses'),
                   Tab(text: 'Loans & Subs'),
@@ -562,6 +541,16 @@ class _BudgetScreenState extends State<BudgetScreen> {
         endDrawer: const NotificationDrawer(),
         body: TabBarView(
           children: [
+            Builder(
+              builder: (tabCtx) {
+                return MainTab(
+                  onAddAccount: () => _showAccountDialog(context),
+                  onNavigateToTab: (index) {
+                    DefaultTabController.of(tabCtx).animateTo(index);
+                  },
+                );
+              },
+            ),
             // ── Wallet Tab ───────────────────────────────────────────
             SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
