@@ -18,6 +18,7 @@ class BudgetAnalyticsTab extends StatefulWidget {
 class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
   String _dateFilter = 'This Week';
 
+  bool _showSectionFilter = false;
   bool _showCharts = true;
   bool _showLoans = true;
   bool _showSubscriptions = true;
@@ -119,42 +120,22 @@ class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                PopupMenuButton<String>(
+                IconButton(
                   icon: Icon(
                     Icons.tune_rounded,
                     size: 20,
-                    color: theme.colorScheme.secondary,
+                    color: _showSectionFilter
+                        ? theme.colorScheme.primary
+                        : theme.colorScheme.secondary,
+                  ),
+                  style: IconButton.styleFrom(
+                    backgroundColor: _showSectionFilter
+                        ? theme.colorScheme.primaryContainer
+                        : Colors.transparent,
                   ),
                   tooltip: 'Hide/Show Sections',
-                  itemBuilder: (context) => [
-                    CheckedPopupMenuItem(
-                      checked: _showCharts,
-                      value: 'charts',
-                      child: const Text('Charts & Budgets'),
-                    ),
-                    CheckedPopupMenuItem(
-                      checked: _showLoans,
-                      value: 'loans',
-                      child: const Text('Loans Summary'),
-                    ),
-                    CheckedPopupMenuItem(
-                      checked: _showSubscriptions,
-                      value: 'subscriptions',
-                      child: const Text('Subscriptions'),
-                    ),
-                  ],
-                  onSelected: (value) {
-                    setState(() {
-                      if (value == 'charts') {
-                        _showCharts = !_showCharts;
-                      }
-                      if (value == 'loans') {
-                        _showLoans = !_showLoans;
-                      }
-                      if (value == 'subscriptions') {
-                        _showSubscriptions = !_showSubscriptions;
-                      }
-                    });
+                  onPressed: () {
+                    setState(() => _showSectionFilter = !_showSectionFilter);
                   },
                 ),
                 const SizedBox(width: 4),
@@ -170,6 +151,58 @@ class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
                   },
                 ),
               ],
+            ),
+          ),
+          AnimatedCrossFade(
+            duration: const Duration(milliseconds: 180),
+            crossFadeState: _showSectionFilter
+                ? CrossFadeState.showSecond
+                : CrossFadeState.showFirst,
+            firstChild: const SizedBox.shrink(),
+            secondChild: Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: FlatCard(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'VISIBLE SECTIONS',
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        letterSpacing: 0.8,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FilterChip(
+                          label: const Text('Charts & Budgets'),
+                          selected: _showCharts,
+                          showCheckmark: true,
+                          onSelected: (val) =>
+                              setState(() => _showCharts = val),
+                        ),
+                        FilterChip(
+                          label: const Text('Loans Summary'),
+                          selected: _showLoans,
+                          showCheckmark: true,
+                          onSelected: (val) => setState(() => _showLoans = val),
+                        ),
+                        FilterChip(
+                          label: const Text('Subscriptions'),
+                          selected: _showSubscriptions,
+                          showCheckmark: true,
+                          onSelected: (val) =>
+                              setState(() => _showSubscriptions = val),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
             ),
           ),
           const SizedBox(height: 16),

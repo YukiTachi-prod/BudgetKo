@@ -5,7 +5,6 @@ import 'package:provider/provider.dart';
 import '../database/budget_database.dart';
 import '../providers/ledger_provider.dart';
 import '../providers/settings_provider.dart';
-import '../services/export_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/math_util.dart';
 import '../widgets/flat_components.dart';
@@ -15,7 +14,6 @@ import 'budget_analytics_screen.dart';
 import 'expenses_tab.dart';
 import 'group_wallet_screen.dart';
 import 'loans_and_subscriptions_tab.dart';
-import 'main_tab.dart';
 import 'settings_screen.dart';
 import 'temp_group_pool_screen.dart';
 import 'transaction_entry_screen.dart';
@@ -279,6 +277,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                             flex: 2,
                             child: DropdownButtonFormField<String>(
                               initialValue: selectedPeriod,
+                              isExpanded: true,
                               decoration: const InputDecoration(
                                 labelText: 'Period',
                               ),
@@ -467,7 +466,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
         .fold(0.0, (sum, tx) => sum + tx.amount);
 
     return DefaultTabController(
-      length: 5,
+      length: 4,
       child: Scaffold(
         appBar: AppBar(
           title: Builder(
@@ -477,7 +476,6 @@ class _BudgetScreenState extends State<BudgetScreen> {
                 animation: tabController,
                 builder: (context, _) {
                   const titles = [
-                    'Main',
                     'Wallet',
                     'Expenses',
                     'Loans & Subs',
@@ -494,73 +492,51 @@ class _BudgetScreenState extends State<BudgetScreen> {
             },
           ),
           centerTitle: true,
-          leadingWidth: 108,
+          leadingWidth: 100,
           leading: Padding(
             padding: const EdgeInsets.only(left: 4),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
-                  icon: const Icon(Icons.file_download_outlined, size: 20),
-                  onPressed: () async {
-                    final db = context.read<BudgetDatabase>();
-                    await DataExportService(db).exportLedgerToCsv();
-                  },
-                  tooltip: 'Export to CSV',
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: AppTheme.surfaceSubtle(context),
-                    borderRadius: BorderRadius.circular(AppTheme.pillRadius),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String>(
-                      value: currency,
-                      isDense: true,
-                      dropdownColor: theme.cardColor,
-                      borderRadius: BorderRadius.circular(14),
-                      icon: Icon(
-                        Icons.keyboard_arrow_down_rounded,
-                        size: 16,
-                        color: theme.colorScheme.secondary,
+                  icon: const Icon(Icons.groups_rounded, size: 21),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const GroupWalletScreen(),
                       ),
-                      style: theme.textTheme.labelLarge,
-                      onChanged: (String? newValue) {
-                        if (newValue != null) {
-                          settings.setCurrency(newValue);
-                        }
-                      },
-                      items: <String>['\$', '€', '£', '¥', '₱', '₹', '₽']
-                          .map<DropdownMenuItem<String>>((String value) {
-                            return DropdownMenuItem<String>(
-                              value: value,
-                              child: Text(value),
-                            );
-                          })
-                          .toList(),
-                    ),
-                  ),
+                    );
+                  },
+                  tooltip: 'Group Wallet Window',
+                ),
+                IconButton(
+                  icon: const Icon(Icons.donut_large_rounded, size: 20),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const TempGroupPoolScreen(),
+                      ),
+                    );
+                  },
+                  tooltip: 'Temporary Group Pool',
                 ),
               ],
             ),
           ),
-          bottom: PreferredSize(
-            preferredSize: const Size.fromHeight(48),
+          bottom: const PreferredSize(
+            preferredSize: Size.fromHeight(48),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: const TabBar(
-                isScrollable: true,
-                tabAlignment: TabAlignment.start,
+              padding: EdgeInsets.symmetric(horizontal: 12),
+              child: TabBar(
+                isScrollable: false,
+                labelPadding: EdgeInsets.symmetric(horizontal: 4),
                 indicatorPadding: EdgeInsets.symmetric(
                   horizontal: 2,
                   vertical: 6,
                 ),
                 tabs: [
-                  Tab(text: 'Main'),
                   Tab(text: 'Wallet'),
                   Tab(text: 'Expenses'),
                   Tab(text: 'Loans & Subs'),
@@ -570,28 +546,6 @@ class _BudgetScreenState extends State<BudgetScreen> {
             ),
           ),
           actions: [
-            IconButton(
-              icon: const Icon(Icons.donut_large_rounded, size: 20),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const TempGroupPoolScreen(),
-                  ),
-                );
-              },
-              tooltip: 'Temporary Group Pool',
-            ),
-            IconButton(
-              icon: const Icon(Icons.groups_rounded, size: 21),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const GroupWalletScreen()),
-                );
-              },
-              tooltip: 'Group Wallet Window',
-            ),
             const NotificationBell(),
             IconButton(
               icon: const Icon(Icons.settings_outlined, size: 20),
@@ -608,16 +562,6 @@ class _BudgetScreenState extends State<BudgetScreen> {
         endDrawer: const NotificationDrawer(),
         body: TabBarView(
           children: [
-            Builder(
-              builder: (tabCtx) {
-                return MainTab(
-                  onAddAccount: () => _showAccountDialog(context),
-                  onNavigateToTab: (index) {
-                    DefaultTabController.of(tabCtx).animateTo(index);
-                  },
-                );
-              },
-            ),
             // ── Wallet Tab ───────────────────────────────────────────
             SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
@@ -678,37 +622,25 @@ class _BudgetScreenState extends State<BudgetScreen> {
                               ),
                               const SizedBox(width: 12),
                               Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                child: Row(
                                   children: [
-                                    Row(
-                                      children: [
-                                        Flexible(
-                                          child: Text(
-                                            acc.name,
-                                            style: theme.textTheme.titleSmall,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                        if (isLow) ...[
-                                          const SizedBox(width: 6),
-                                          FlatPill(
-                                            label: 'Low',
-                                            color: expenseColor,
-                                            fontSize: 10,
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 7,
-                                              vertical: 2,
-                                            ),
-                                          ),
-                                        ],
-                                      ],
+                                    Flexible(
+                                      child: Text(
+                                        acc.name,
+                                        style: theme.textTheme.titleSmall,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ),
-                                    if (acc.minBalance > 0) ...[
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        'Min: $currency${_amountFormat.format(acc.minBalance)}',
-                                        style: theme.textTheme.bodySmall,
+                                    if (isLow) ...[
+                                      const SizedBox(width: 6),
+                                      FlatPill(
+                                        label: 'Low',
+                                        color: expenseColor,
+                                        fontSize: 10,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 7,
+                                          vertical: 2,
+                                        ),
                                       ),
                                     ],
                                   ],
@@ -923,8 +855,8 @@ class _BudgetScreenState extends State<BudgetScreen> {
                                 icon: isTransfer
                                     ? Icons.swap_horiz_rounded
                                     : (isInc
-                                          ? Icons.arrow_downward_rounded
-                                          : Icons.arrow_upward_rounded),
+                                          ? Icons.keyboard_arrow_up_rounded
+                                          : Icons.keyboard_arrow_down_rounded),
                                 color: txColor,
                               ),
                               const SizedBox(width: 12),

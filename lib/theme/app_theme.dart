@@ -256,31 +256,37 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: surfaceSubtleColor,
-        border: OutlineInputBorder(
+        border: UnderlineInputBorder(
           borderSide: BorderSide.none,
           borderRadius: BorderRadius.circular(innerRadius),
         ),
-        enabledBorder: OutlineInputBorder(
+        enabledBorder: UnderlineInputBorder(
           borderSide: BorderSide.none,
           borderRadius: BorderRadius.circular(innerRadius),
         ),
-        focusedBorder: OutlineInputBorder(
-          borderSide: BorderSide(color: accent, width: 1.5),
+        focusedBorder: UnderlineInputBorder(
+          borderSide: BorderSide(color: accent, width: 2.0),
           borderRadius: BorderRadius.circular(innerRadius),
         ),
-        errorBorder: OutlineInputBorder(
-          borderSide: BorderSide(color: errorColor, width: 1.2),
-          borderRadius: BorderRadius.circular(innerRadius),
-        ),
-        focusedErrorBorder: OutlineInputBorder(
+        errorBorder: UnderlineInputBorder(
           borderSide: BorderSide(color: errorColor, width: 1.5),
+          borderRadius: BorderRadius.circular(innerRadius),
+        ),
+        focusedErrorBorder: UnderlineInputBorder(
+          borderSide: BorderSide(color: errorColor, width: 2.0),
           borderRadius: BorderRadius.circular(innerRadius),
         ),
         labelStyle: TextStyle(
           fontFamily: fontFamily,
           color: subtext,
-          fontSize: 13.5,
+          fontSize: 13,
           fontWeight: FontWeight.w500,
+        ),
+        floatingLabelStyle: TextStyle(
+          fontFamily: fontFamily,
+          color: subtext,
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
         ),
         hintStyle: TextStyle(
           fontFamily: fontFamily,
@@ -288,8 +294,8 @@ class AppTheme {
           fontSize: 13.5,
         ),
         contentPadding: const EdgeInsets.symmetric(
-          horizontal: 16,
-          vertical: 14,
+          horizontal: 14,
+          vertical: 12,
         ),
         isDense: false,
       ),
@@ -395,6 +401,8 @@ class AppTheme {
         elevation: 0,
         shadowColor: Colors.transparent,
         surfaceTintColor: Colors.transparent,
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+        constraints: const BoxConstraints(minWidth: 400, maxWidth: 480),
         titleTextStyle: TextStyle(
           fontFamily: fontFamily,
           fontFamilyFallback: fontFamilyFallback,

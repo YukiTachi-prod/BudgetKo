@@ -345,6 +345,7 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                         Expanded(
                           child: DropdownButtonFormField<String>(
                             initialValue: selectedUnit,
+                            isExpanded: true,
                             decoration: const InputDecoration(
                               labelText: 'Period',
                             ),
@@ -553,8 +554,8 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                 icon: loan.isPaid
                     ? Icons.check_rounded
                     : (isOutgoing
-                          ? Icons.arrow_downward_rounded
-                          : Icons.arrow_upward_rounded),
+                          ? Icons.keyboard_arrow_down_rounded
+                          : Icons.keyboard_arrow_up_rounded),
                 color: badgeColor,
               ),
               const SizedBox(width: 12),

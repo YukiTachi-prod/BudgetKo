@@ -263,11 +263,12 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        await tester.drag(find.byType(ListView), const Offset(0, -400));
+        await tester.pumpAndSettle();
+
         expect(find.textContaining('Patch #1'), findsOneWidget);
 
         final scanBtn = find.widgetWithText(FilledButton, 'Scan');
-        await tester.drag(find.byType(ListView), const Offset(0, -400));
-        await tester.pumpAndSettle();
         await tester.ensureVisible(scanBtn);
         await tester.pumpAndSettle();
         await tester.tap(scanBtn);

@@ -1,14 +1,15 @@
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:drift/native.dart';
 import 'package:tasker/database/budget_database.dart';
+import 'package:tasker/providers/group_wallet_provider.dart';
 import 'package:tasker/providers/ledger_provider.dart';
 import 'package:tasker/providers/notification_provider.dart';
 import 'package:tasker/providers/settings_provider.dart';
-import 'package:tasker/providers/group_wallet_provider.dart';
 import 'package:tasker/screens/budget_screen.dart';
+import 'package:tasker/screens/settings_screen.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -48,7 +49,7 @@ void main() {
     });
   });
 
-  group('MainTab and BudgetScreen Widget Tests', () {
+  group('BudgetScreen Top Bar & Tabs Widget Tests', () {
     late BudgetDatabase db;
     late LedgerProvider ledger;
     late SettingsProvider settings;
@@ -70,7 +71,6 @@ void main() {
         groupWallet.preload(),
       ]);
 
-      // Add a test account
       await ledger.addAccount('Test GCash', 5000.0);
     });
 
@@ -78,7 +78,7 @@ void main() {
       await db.close();
     });
 
-    Widget createTestApp() {
+    Widget createTestApp([Widget? home]) {
       return MultiProvider(
         providers: [
           ChangeNotifierProvider<SettingsProvider>.value(value: settings),
@@ -89,24 +89,45 @@ void main() {
           ),
           ChangeNotifierProvider<GroupWalletProvider>.value(value: groupWallet),
         ],
-        child: const MaterialApp(home: BudgetScreen()),
+        child: MaterialApp(home: home ?? const BudgetScreen()),
       );
     }
 
-    testWidgets('BudgetScreen has tabs without Group tab', (tester) async {
+    testWidgets('BudgetScreen has 4 tabs without Main or Group tab', (
+      tester,
+    ) async {
       await tester.pumpWidget(createTestApp());
       await tester.pumpAndSettle();
 
-      expect(find.widgetWithText(Tab, 'Main'), findsOneWidget);
-      expect(find.widgetWithText(Tab, 'Wallet'), findsOneWidget);
+      expect(find.widgetWithText(Tab, 'Main'), findsNothing);
       expect(find.widgetWithText(Tab, 'Group'), findsNothing);
+      expect(find.widgetWithText(Tab, 'Wallet'), findsOneWidget);
       expect(find.widgetWithText(Tab, 'Expenses'), findsOneWidget);
       expect(find.widgetWithText(Tab, 'Loans & Subs'), findsOneWidget);
       expect(find.widgetWithText(Tab, 'Analytics'), findsOneWidget);
     });
 
     testWidgets(
-      'Group wallet setup in window and return to Main preserve personal wallet',
+      'Group wallet and temp pool buttons are in the leading top bar and export/currency are in Settings',
+      (tester) async {
+        await tester.pumpWidget(createTestApp());
+        await tester.pumpAndSettle();
+
+        expect(find.byTooltip('Group Wallet Window'), findsOneWidget);
+        expect(find.byTooltip('Temporary Group Pool'), findsOneWidget);
+        expect(find.byTooltip('Export to CSV'), findsNothing);
+
+        // Open Settings and verify Currency Symbol and Export to CSV exist
+        await tester.tap(find.byTooltip('Settings'));
+        await tester.pumpAndSettle();
+        expect(find.byType(SettingsScreen), findsOneWidget);
+        expect(find.text('Currency Symbol'), findsOneWidget);
+        expect(find.text('Export to CSV'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'Group wallet setup in window and return to Wallet preserve personal wallet',
       (tester) async {
         await tester.pumpWidget(createTestApp());
         await tester.pumpAndSettle();
@@ -119,7 +140,7 @@ void main() {
         expect(find.text('Connect Supabase API'), findsOneWidget);
         await tester.pageBack();
         await tester.pumpAndSettle();
-        expect(find.text('Total Balance'), findsOneWidget);
+        expect(find.text('Accounts'), findsOneWidget);
         expect(ledger.accounts.single.currentBalance, 5000);
       },
     );
@@ -135,68 +156,16 @@ void main() {
       expect(find.text('Create Your Local Profile'), findsOneWidget);
       await tester.pageBack();
       await tester.pumpAndSettle();
-      expect(find.text('Total Balance'), findsOneWidget);
+      expect(find.text('Accounts'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
-    testWidgets(
-      'Main tab group wallet card Open button launches Group Wallet window',
-      (tester) async {
-        await tester.pumpWidget(createTestApp());
-        await tester.pumpAndSettle();
-        await tester.tap(find.widgetWithText(TextButton, 'Open'));
-        await tester.pumpAndSettle();
-        expect(find.text('Group Wallet'), findsOneWidget);
-        await tester.pageBack();
-        await tester.pumpAndSettle();
-        expect(find.text('Total Balance'), findsOneWidget);
-      },
-    );
-
-    testWidgets('Main tab displays total amount hidden by default', (
-      tester,
-    ) async {
+    testWidgets('Wallet tab hides total balance by default', (tester) async {
       await tester.pumpWidget(createTestApp());
       await tester.pumpAndSettle();
 
-      // Total balance label exists
-      expect(find.text('Total Balance'), findsOneWidget);
-
-      // Amount should be hidden by default (masked with bullets)
+      expect(find.text('Accounts'), findsOneWidget);
       expect(find.textContaining('••••••'), findsAtLeastNWidgets(1));
-
-      // 5000.00 should NOT be visible when hidden
-      expect(find.textContaining('5,000.00'), findsNothing);
-
-      // The visibility off icon should be shown initially
-      expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
-    });
-
-    testWidgets('Tapping visibility icon reveals and re-hides total amount', (
-      tester,
-    ) async {
-      await tester.pumpWidget(createTestApp());
-      await tester.pumpAndSettle();
-
-      // Initially hidden
-      expect(settings.hideTotalAmount, isTrue);
-      expect(find.textContaining('5,000.00'), findsNothing);
-
-      // Tap toggle button to reveal
-      await tester.tap(find.byIcon(Icons.visibility_off_outlined));
-      await tester.pumpAndSettle();
-
-      expect(settings.hideTotalAmount, isFalse);
-      expect(find.textContaining('5,000.00'), findsAtLeastNWidgets(1));
-      expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
-
-      // Tap toggle button again to hide
-      await tester.tap(find.byIcon(Icons.visibility_outlined));
-      await tester.pumpAndSettle();
-
-      expect(settings.hideTotalAmount, isTrue);
-      expect(find.textContaining('••••••'), findsAtLeastNWidgets(1));
-      expect(find.textContaining('5,000.00'), findsNothing);
     });
   });
 }

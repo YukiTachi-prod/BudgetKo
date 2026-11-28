@@ -665,14 +665,6 @@ class _TempGroupPoolScreenState extends State<TempGroupPoolScreen>
                 style: theme.textTheme.titleLarge,
                 textAlign: TextAlign.center,
               ),
-              const SizedBox(height: 8),
-              Text(
-                'Eating out with friends where one person pays? Track who gave what, each person\'s share, payment method (Cash / E-Cash), notes, and exact change owed back — completely separate from your personal wallets.',
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: theme.colorScheme.secondary,
-                ),
-                textAlign: TextAlign.center,
-              ),
               const SizedBox(height: 20),
               FilledButton.icon(
                 onPressed: () => _showCreatePoolDialog(context),

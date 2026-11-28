@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../database/budget_database.dart';
 import '../providers/group_wallet_provider.dart';
 import '../providers/ledger_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/temp_group_pool_provider.dart';
+import '../services/export_service.dart';
 import '../services/update_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/flat_components.dart';
@@ -545,7 +547,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 SwitchListTile(
                   title: const Text('Hide Total Amount'),
                   subtitle: const Text(
-                    'Mask balance and amounts on the Main tab by default',
+                    'Mask total balance in the Wallet tab by default',
                   ),
                   value: settings.hideTotalAmount,
                   onChanged: (val) => settings.setHideTotalAmount(val),
@@ -562,6 +564,37 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       if (val != null) settings.setCurrency(val);
                     },
                   ),
+                ),
+                const Divider(indent: 16, endIndent: 16),
+                ListTile(
+                  leading: FlatIconBadge(
+                    icon: Icons.file_download_outlined,
+                    color: theme.colorScheme.primary,
+                  ),
+                  title: const Text('Export to CSV'),
+                  subtitle: const Text(
+                    'Export your accounts and ledger transactions',
+                  ),
+                  trailing: OutlinedButton(
+                    onPressed: () async {
+                      final db = _maybeRead<BudgetDatabase>();
+                      if (db == null) return;
+                      await DataExportService(db).exportLedgerToCsv();
+                    },
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      minimumSize: const Size(0, 36),
+                    ),
+                    child: const Text('Export'),
+                  ),
+                  onTap: () async {
+                    final db = _maybeRead<BudgetDatabase>();
+                    if (db == null) return;
+                    await DataExportService(db).exportLedgerToCsv();
+                  },
                 ),
               ],
             ),
