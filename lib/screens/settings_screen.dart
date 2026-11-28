@@ -2,13 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../database/budget_database.dart';
 import '../providers/group_wallet_provider.dart';
 import '../providers/ledger_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/settings_provider.dart';
 import '../providers/temp_group_pool_provider.dart';
+import '../services/export_service.dart';
 import '../services/update_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/flat_components.dart';
 
 class SettingsScreen extends StatefulWidget {
   final UpdateService? updateService;
@@ -206,13 +209,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 10,
+                    horizontal: 14,
+                    vertical: 12,
                   ),
                   decoration: BoxDecoration(
-                    color: theme.scaffoldBackgroundColor,
-                    borderRadius: BorderRadius.circular(AppTheme.radius),
-                    border: Border.all(color: theme.dividerColor),
+                    color: AppTheme.surfaceSubtle(context),
+                    borderRadius: BorderRadius.circular(AppTheme.innerRadius),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -242,12 +244,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 ),
                 if (result.releaseNotes != null) ...[
                   const SizedBox(height: 14),
-                  Text(
-                    'Release Notes',
-                    style: theme.textTheme.labelLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+                  Text('Release Notes', style: theme.textTheme.labelLarge),
                   const SizedBox(height: 6),
                   Text(result.releaseNotes!, style: theme.textTheme.bodySmall),
                 ],
@@ -441,185 +438,254 @@ class _SettingsScreenState extends State<SettingsScreen> {
   @override
   Widget build(BuildContext context) {
     final settings = Provider.of<SettingsProvider>(context);
+    final theme = Theme.of(context);
+    final activeAccent = settings.themeColor != null
+        ? Color(settings.themeColor!)
+        : theme.colorScheme.primary;
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settings'), centerTitle: true),
       body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
         children: [
-          _buildSectionHeader('Appearance'),
-          SwitchListTile(
-            title: const Text('Dark Mode'),
-            subtitle: const Text('Light: Creamy White, Dark: Dark Grey'),
-            value: settings.isDarkMode,
-            onChanged: (val) => settings.toggleDarkMode(val),
-          ),
-          ListTile(
-            title: const Text('Button Color Scheme'),
-            subtitle: const Text(
-              'Customize the accent/button color for the app',
-            ),
-            trailing: GestureDetector(
-              onTap: () {
-                showDialog(
-                  context: context,
-                  builder: (ctx) {
-                    Color selectedColor = settings.themeColor != null
-                        ? Color(settings.themeColor!)
-                        : const Color(0xFFA3A6A8);
-                    return AlertDialog(
-                      title: const Text('Choose Color Scheme'),
-                      content: SingleChildScrollView(
-                        child: ColorPicker(
-                          pickerColor: selectedColor,
-                          onColorChanged: (c) => selectedColor = c,
-                          pickerAreaHeightPercent: 0.8,
+          _buildSectionHeader(context, 'Appearance'),
+          FlatCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              children: [
+                SwitchListTile(
+                  title: const Text('Dark Mode'),
+                  subtitle: const Text(
+                    'Light: Crisp Porcelain, Dark: Matte Obsidian',
+                  ),
+                  value: settings.isDarkMode,
+                  onChanged: (val) => settings.toggleDarkMode(val),
+                ),
+                const Divider(indent: 16, endIndent: 16),
+                ListTile(
+                  title: const Text('Button Color Scheme'),
+                  subtitle: const Text(
+                    'Customize the accent/button color for the app',
+                  ),
+                  trailing: GestureDetector(
+                    onTap: () {
+                      showDialog(
+                        context: context,
+                        builder: (ctx) {
+                          Color selectedColor = activeAccent;
+                          return AlertDialog(
+                            title: const Text('Choose Color Scheme'),
+                            content: SingleChildScrollView(
+                              child: ColorPicker(
+                                pickerColor: selectedColor,
+                                onColorChanged: (c) => selectedColor = c,
+                                pickerAreaHeightPercent: 0.8,
+                              ),
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () {
+                                  settings.setThemeColor(null);
+                                  Navigator.pop(ctx);
+                                },
+                                child: const Text('Reset Default'),
+                              ),
+                              TextButton(
+                                onPressed: () => Navigator.pop(ctx),
+                                child: const Text('Cancel'),
+                              ),
+                              FilledButton(
+                                onPressed: () {
+                                  settings.setThemeColor(
+                                    selectedColor.toARGB32(),
+                                  );
+                                  Navigator.pop(ctx);
+                                },
+                                child: const Text('Select'),
+                              ),
+                            ],
+                          );
+                        },
+                      );
+                    },
+                    child: Container(
+                      width: 44,
+                      height: 28,
+                      decoration: BoxDecoration(
+                        color: activeAccent,
+                        borderRadius: BorderRadius.circular(
+                          AppTheme.pillRadius,
                         ),
+                        border: Border.all(color: theme.dividerColor),
                       ),
-                      actions: [
-                        TextButton(
-                          onPressed: () {
-                            settings.setThemeColor(null);
-                            Navigator.pop(ctx);
-                          },
-                          child: const Text('Reset Default'),
-                        ),
-                        TextButton(
-                          onPressed: () => Navigator.pop(ctx),
-                          child: const Text('Cancel'),
-                        ),
-                        TextButton(
-                          onPressed: () {
-                            settings.setThemeColor(selectedColor.toARGB32());
-                            Navigator.pop(ctx);
-                          },
-                          child: const Text('Select'),
-                        ),
-                      ],
-                    );
+                    ),
+                  ),
+                ),
+                const Divider(indent: 16, endIndent: 16),
+                ListTile(
+                  title: const Text('Font Size'),
+                  trailing: FlatDropdownPill<String>(
+                    value: settings.fontSize,
+                    items: ['Small', 'Medium', 'Large']
+                        .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) settings.setFontSize(val);
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 20),
+          _buildSectionHeader(context, 'Preferences'),
+          FlatCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              children: [
+                SwitchListTile(
+                  title: const Text('Hide Total Amount'),
+                  subtitle: const Text(
+                    'Mask total balance in the Wallet tab by default',
+                  ),
+                  value: settings.hideTotalAmount,
+                  onChanged: (val) => settings.setHideTotalAmount(val),
+                ),
+                const Divider(indent: 16, endIndent: 16),
+                ListTile(
+                  title: const Text('Currency Symbol'),
+                  trailing: FlatDropdownPill<String>(
+                    value: settings.currency,
+                    items: ['₱', '\$', '€', '£', '¥', '₹', '₩']
+                        .map((c) => DropdownMenuItem(value: c, child: Text(c)))
+                        .toList(),
+                    onChanged: (val) {
+                      if (val != null) settings.setCurrency(val);
+                    },
+                  ),
+                ),
+                const Divider(indent: 16, endIndent: 16),
+                ListTile(
+                  leading: FlatIconBadge(
+                    icon: Icons.file_download_outlined,
+                    color: theme.colorScheme.primary,
+                  ),
+                  title: const Text('Export to CSV'),
+                  subtitle: const Text(
+                    'Export your accounts and ledger transactions',
+                  ),
+                  trailing: OutlinedButton(
+                    onPressed: () async {
+                      final db = _maybeRead<BudgetDatabase>();
+                      if (db == null) return;
+                      await DataExportService(db).exportLedgerToCsv();
+                    },
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      minimumSize: const Size(0, 36),
+                    ),
+                    child: const Text('Export'),
+                  ),
+                  onTap: () async {
+                    final db = _maybeRead<BudgetDatabase>();
+                    if (db == null) return;
+                    await DataExportService(db).exportLedgerToCsv();
                   },
-                );
-              },
-              child: Container(
-                width: 48,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: settings.themeColor != null
-                      ? Color(settings.themeColor!)
-                      : const Color(0xFFA3A6A8),
-                  borderRadius: BorderRadius.circular(6),
-                  border: Border.all(color: Colors.grey.shade400),
+                ),
+              ],
+            ),
+          ),
+
+          const SizedBox(height: 20),
+          _buildSectionHeader(context, 'App Updates'),
+          FlatCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: ListTile(
+              leading: FlatIconBadge(
+                icon: Icons.system_update_outlined,
+                color: theme.colorScheme.primary,
+              ),
+              title: const Text('Scan for Updates'),
+              subtitle: Text(
+                _currentVersion != null
+                    ? 'v$_currentVersion${_currentPatchNumber != null ? ' (Patch #$_currentPatchNumber)' : ''} • Shorebird & GitHub'
+                    : 'Check Shorebird patches & GitHub Releases',
+              ),
+              trailing: _isCheckingUpdates
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : FilledButton(
+                      onPressed: _scanForUpdates,
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        minimumSize: const Size(0, 36),
+                      ),
+                      child: const Text('Scan'),
+                    ),
+              onTap: _isCheckingUpdates ? null : _scanForUpdates,
+            ),
+          ),
+
+          const SizedBox(height: 20),
+          _buildSectionHeader(context, 'Danger Zone'),
+          FlatCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: ListTile(
+              leading: FlatIconBadge(
+                icon: Icons.delete_forever_outlined,
+                color: theme.colorScheme.error,
+              ),
+              title: Text(
+                'Delete All Data',
+                style: TextStyle(
+                  color: theme.colorScheme.error,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-            ),
-          ),
-          ListTile(
-            title: const Text('Font Size'),
-            trailing: DropdownButton<String>(
-              value: settings.fontSize,
-              underline: const SizedBox(),
-              items: [
-                'Small',
-                'Medium',
-                'Large',
-              ].map((s) => DropdownMenuItem(value: s, child: Text(s))).toList(),
-              onChanged: (val) {
-                if (val != null) settings.setFontSize(val);
-              },
-            ),
-          ),
-          const Divider(),
-          _buildSectionHeader('Preferences'),
-          SwitchListTile(
-            title: const Text('Hide Total Amount'),
-            subtitle: const Text(
-              'Mask balance and amounts on the Main tab by default',
-            ),
-            value: settings.hideTotalAmount,
-            onChanged: (val) => settings.setHideTotalAmount(val),
-          ),
-          ListTile(
-            title: const Text('Currency Symbol'),
-            trailing: DropdownButton<String>(
-              value: settings.currency,
-              underline: const SizedBox(),
-              items: [
-                '₱',
-                '\$',
-                '€',
-                '£',
-                '¥',
-                '₹',
-                '₩',
-              ].map((c) => DropdownMenuItem(value: c, child: Text(c))).toList(),
-              onChanged: (val) {
-                if (val != null) settings.setCurrency(val);
-              },
-            ),
-          ),
-          const Divider(),
-          _buildSectionHeader('App Updates'),
-          ListTile(
-            leading: const Icon(Icons.system_update_outlined),
-            title: const Text('Scan for Updates'),
-            subtitle: Text(
-              _currentVersion != null
-                  ? 'v$_currentVersion${_currentPatchNumber != null ? ' (Patch #$_currentPatchNumber)' : ''} • Shorebird & GitHub'
-                  : 'Check Shorebird patches & GitHub Releases',
-            ),
-            trailing: _isCheckingUpdates
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : FilledButton(
-                    onPressed: _scanForUpdates,
-                    child: const Text('Scan'),
+              subtitle: const Text(
+                'Permanently erase all local accounts, transactions, pools, and settings',
+              ),
+              trailing: OutlinedButton(
+                onPressed: _showDeleteAllDataFlow,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: theme.colorScheme.error,
+                  side: BorderSide(color: theme.colorScheme.error),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
                   ),
-            onTap: _isCheckingUpdates ? null : _scanForUpdates,
-          ),
-          const Divider(),
-          _buildSectionHeader('Danger Zone'),
-          ListTile(
-            leading: Icon(
-              Icons.delete_forever_outlined,
-              color: Theme.of(context).colorScheme.error,
-            ),
-            title: Text(
-              'Delete All Data',
-              style: TextStyle(
-                color: Theme.of(context).colorScheme.error,
-                fontWeight: FontWeight.w600,
+                  minimumSize: const Size(0, 36),
+                ),
+                child: const Text('Delete'),
               ),
+              onTap: _showDeleteAllDataFlow,
             ),
-            subtitle: const Text(
-              'Permanently erase all local accounts, transactions, pools, and settings',
-            ),
-            trailing: OutlinedButton(
-              onPressed: _showDeleteAllDataFlow,
-              style: OutlinedButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.error,
-                side: BorderSide(color: Theme.of(context).colorScheme.error),
-              ),
-              child: const Text('Delete'),
-            ),
-            onTap: _showDeleteAllDataFlow,
           ),
-          const SizedBox(height: 32),
         ],
       ),
     );
   }
 
-  Widget _buildSectionHeader(String title) {
+  Widget _buildSectionHeader(BuildContext context, String title) {
+    final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.all(16.0),
+      padding: const EdgeInsets.only(left: 6, bottom: 8),
       child: Text(
-        title,
-        style: const TextStyle(
-          fontSize: 18,
-          fontWeight: FontWeight.bold,
-          color: Colors.blueGrey,
+        title.toUpperCase(),
+        style: theme.textTheme.labelSmall?.copyWith(
+          letterSpacing: 1.0,
+          fontWeight: FontWeight.w700,
+          color: theme.colorScheme.secondary,
         ),
       ),
     );

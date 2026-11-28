@@ -1,20 +1,40 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../database/budget_database.dart';
+import '../providers/group_wallet_provider.dart';
 import '../providers/ledger_provider.dart';
 import '../providers/settings_provider.dart';
-import '../providers/group_wallet_provider.dart';
 import '../providers/temp_group_pool_provider.dart';
-import '../database/budget_database.dart';
 import '../theme/app_theme.dart';
+import '../widgets/flat_components.dart';
 import 'group_wallet_screen.dart';
 import 'temp_group_pool_screen.dart';
 
-class MainTab extends StatelessWidget {
+class MainTab extends StatefulWidget {
   final VoidCallback? onAddAccount;
+  final ValueChanged<Account>? onEditAccount;
+  final VoidCallback? onAddCategory;
+  final ValueChanged<BudgetCategory>? onEditCategory;
+  final ValueChanged<LedgerTransaction>? onEditTransaction;
   final ValueChanged<int>? onNavigateToTab;
 
-  const MainTab({super.key, this.onAddAccount, this.onNavigateToTab});
+  const MainTab({
+    super.key,
+    this.onAddAccount,
+    this.onEditAccount,
+    this.onAddCategory,
+    this.onEditCategory,
+    this.onEditTransaction,
+    this.onNavigateToTab,
+  });
+
+  @override
+  State<MainTab> createState() => _MainTabState();
+}
+
+class _MainTabState extends State<MainTab> {
+  bool _showAllCategories = false;
 
   String _formatAmount(double amount, String currency, bool isHidden) {
     if (isHidden) {
@@ -44,14 +64,15 @@ class MainTab extends StatelessWidget {
     final currency = settings.currency;
     final isHidden = settings.hideTotalAmount;
     final theme = Theme.of(context);
+    final incomeColor = AppTheme.incomeColor(theme.brightness);
+    final expenseColor = AppTheme.expenseColor(theme.brightness);
+    final transferColor = AppTheme.transferColor(theme.brightness);
 
-    // Calculate total balance across all accounts
     final totalMoney = provider.accounts.fold<double>(
       0.0,
       (sum, acc) => sum + acc.currentBalance,
     );
 
-    // Calculate income and expense totals
     final totalIncome = provider.allTransactions
         .where((tx) => tx.transactionType == TransactionType.income.index)
         .fold<double>(0.0, (sum, tx) => sum + tx.amount);
@@ -63,18 +84,13 @@ class MainTab extends StatelessWidget {
     final recentTransactions = provider.recentTransactions.take(5).toList();
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16.0),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // ── Main Hero Card: Total Amount ────────────────────────────
-          Container(
-            padding: const EdgeInsets.all(20.0),
-            decoration: BoxDecoration(
-              color: theme.cardColor,
-              borderRadius: BorderRadius.circular(AppTheme.radius),
-              border: Border.all(color: theme.dividerColor, width: 1.0),
-            ),
+          // ── Main Hero Card: Total Balance ────────────────────────────
+          FlatCard(
+            padding: const EdgeInsets.all(22.0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -83,18 +99,18 @@ class MainTab extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        Icon(
-                          Icons.account_balance_wallet_outlined,
-                          size: 18,
-                          color: theme.colorScheme.secondary,
+                        FlatIconBadge(
+                          icon: Icons.account_balance_wallet_outlined,
+                          color: theme.colorScheme.primary,
+                          size: 32,
+                          iconSize: 17,
+                          radius: 10,
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: 10),
                         Text(
                           'Total Balance',
-                          style: theme.textTheme.titleSmall?.copyWith(
+                          style: theme.textTheme.labelLarge?.copyWith(
                             color: theme.colorScheme.secondary,
-                            fontWeight: FontWeight.w600,
-                            letterSpacing: 0.3,
                           ),
                         ),
                       ],
@@ -107,6 +123,9 @@ class MainTab extends StatelessWidget {
                         size: 20,
                         color: theme.colorScheme.secondary,
                       ),
+                      style: IconButton.styleFrom(
+                        backgroundColor: AppTheme.surfaceSubtle(context),
+                      ),
                       tooltip: isHidden
                           ? 'Show total amount'
                           : 'Hide total amount',
@@ -115,74 +134,64 @@ class MainTab extends StatelessWidget {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 InkWell(
                   onTap: () => settings.toggleHideTotalAmount(),
-                  borderRadius: BorderRadius.circular(AppTheme.radius),
+                  borderRadius: BorderRadius.circular(12),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4.0),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            _formatAmount(totalMoney, currency, isHidden),
-                            style: theme.textTheme.headlineMedium?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              letterSpacing: isHidden ? 2.0 : -0.5,
-                            ),
-                          ),
-                        ),
-                      ],
+                    padding: const EdgeInsets.symmetric(vertical: 2.0),
+                    child: Text(
+                      _formatAmount(totalMoney, currency, isHidden),
+                      style: theme.textTheme.headlineMedium?.copyWith(
+                        fontSize: 32,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: isHidden ? 2.5 : -0.8,
+                      ),
                     ),
                   ),
                 ),
                 const SizedBox(height: 14),
-                Text(
-                  '${provider.accounts.length} ${provider.accounts.length == 1 ? 'account' : 'accounts'} active',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.secondary,
-                  ),
+                FlatPill(
+                  label:
+                      '${provider.accounts.length} ${provider.accounts.length == 1 ? 'account' : 'accounts'} active',
+                  color: theme.colorScheme.secondary,
+                  fontSize: 11,
                 ),
               ],
             ),
           ),
 
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
 
           // ── Cash Flow Summary (Income / Expenses) ───────────────────
           Row(
             children: [
-              // Income
               Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(14.0),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    borderRadius: BorderRadius.circular(AppTheme.radius),
-                    border: Border.all(color: theme.dividerColor, width: 1.0),
-                  ),
+                child: FlatCard(
+                  padding: const EdgeInsets.all(16.0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Icon(
-                            Icons.keyboard_arrow_down_rounded,
-                            size: 18,
-                            color: Colors.green.shade600,
+                          FlatIconBadge(
+                            icon: Icons.keyboard_arrow_down_rounded,
+                            color: incomeColor,
+                            size: 28,
+                            iconSize: 18,
+                            radius: 9,
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Total Income',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: theme.colorScheme.secondary,
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Total Income',
+                              style: theme.textTheme.labelMedium,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 12),
                       Text(
                         _formatMetric(
                           totalIncome,
@@ -191,9 +200,10 @@ class MainTab extends StatelessWidget {
                           prefix: '+',
                         ),
                         style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: isHidden ? null : Colors.green.shade600,
-                          letterSpacing: isHidden ? 1.5 : 0,
+                          fontWeight: FontWeight.w700,
+                          color: isHidden ? null : incomeColor,
+                          letterSpacing: isHidden ? 1.5 : -0.3,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ],
@@ -201,35 +211,32 @@ class MainTab extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 12),
-              // Expenses
               Expanded(
-                child: Container(
-                  padding: const EdgeInsets.all(14.0),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    borderRadius: BorderRadius.circular(AppTheme.radius),
-                    border: Border.all(color: theme.dividerColor, width: 1.0),
-                  ),
+                child: FlatCard(
+                  padding: const EdgeInsets.all(16.0),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Icon(
-                            Icons.keyboard_arrow_up_rounded,
-                            size: 18,
-                            color: Colors.red.shade600,
+                          FlatIconBadge(
+                            icon: Icons.keyboard_arrow_up_rounded,
+                            color: expenseColor,
+                            size: 28,
+                            iconSize: 18,
+                            radius: 9,
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            'Total Expenses',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: theme.colorScheme.secondary,
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              'Total Expenses',
+                              style: theme.textTheme.labelMedium,
+                              overflow: TextOverflow.ellipsis,
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 8),
+                      const SizedBox(height: 12),
                       Text(
                         _formatMetric(
                           totalExpenses,
@@ -238,9 +245,10 @@ class MainTab extends StatelessWidget {
                           prefix: '-',
                         ),
                         style: theme.textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: isHidden ? null : Colors.red.shade600,
-                          letterSpacing: isHidden ? 1.5 : 0,
+                          fontWeight: FontWeight.w700,
+                          color: isHidden ? null : expenseColor,
+                          letterSpacing: isHidden ? 1.5 : -0.3,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ],
@@ -249,7 +257,7 @@ class MainTab extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
 
           // ── Group Wallet Callout / Summary Card ─────────────────────
           Consumer<GroupWalletProvider>(
@@ -259,32 +267,16 @@ class MainTab extends StatelessWidget {
               final gCurrency =
                   groupProvider.currentWallet?.currency ?? currency;
 
-              return Container(
+              return FlatCard(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: theme.cardColor,
-                  borderRadius: BorderRadius.circular(AppTheme.radius),
-                  border: Border.all(color: theme.dividerColor, width: 1.0),
+                  vertical: 14,
                 ),
                 child: Row(
                   children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withValues(
-                          alpha: 0.12,
-                        ),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(
-                        Icons.groups_rounded,
-                        size: 20,
-                        color: theme.colorScheme.primary,
-                      ),
+                    FlatIconBadge(
+                      icon: Icons.groups_rounded,
+                      color: theme.colorScheme.primary,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -293,50 +285,35 @@ class MainTab extends StatelessWidget {
                         children: [
                           Row(
                             children: [
-                              Text(
-                                hasActive
-                                    ? groupProvider.currentWallet!.name
-                                    : 'Group Wallet',
-                                style: const TextStyle(
-                                  fontWeight: FontWeight.bold,
-                                  fontSize: 13,
+                              Flexible(
+                                child: Text(
+                                  hasActive
+                                      ? groupProvider.currentWallet!.name
+                                      : 'Group Wallet',
+                                  style: theme.textTheme.titleSmall,
+                                  overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                               if (hasActive) ...[
-                                const SizedBox(width: 6),
-                                Container(
+                                const SizedBox(width: 8),
+                                FlatPill(
+                                  label: pool >= 0 ? 'Pool Active' : 'Deficit',
+                                  color: pool >= 0 ? incomeColor : expenseColor,
+                                  fontSize: 10,
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 1,
-                                  ),
-                                  decoration: AppTheme.squircleDecoration(
-                                    color:
-                                        (pool >= 0 ? Colors.green : Colors.red)
-                                            .withValues(alpha: 0.12),
-                                  ),
-                                  child: Text(
-                                    pool >= 0 ? 'Pool Active' : 'Deficit',
-                                    style: TextStyle(
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.bold,
-                                      color: pool >= 0
-                                          ? Colors.green
-                                          : Colors.red,
-                                    ),
+                                    horizontal: 8,
+                                    vertical: 2,
                                   ),
                                 ),
                               ],
                             ],
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 3),
                           Text(
                             hasActive
                                 ? 'Collective pool: $gCurrency${NumberFormat('#,##0.00').format(pool)} • ${groupProvider.members.length} members'
                                 : 'Sync a collective budget with group members via Supabase.',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: theme.colorScheme.secondary,
-                            ),
+                            style: theme.textTheme.bodySmall,
                           ),
                         ],
                       ),
@@ -352,8 +329,12 @@ class MainTab extends StatelessWidget {
                         );
                       },
                       style: TextButton.styleFrom(
+                        backgroundColor: theme.colorScheme.primaryContainer,
                         visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                       ),
                       child: const Text('Open'),
                     ),
@@ -377,32 +358,16 @@ class MainTab extends StatelessWidget {
               final activePool = tempPoolProvider?.activePool;
               final pCurrency = activePool?.currency ?? currency;
 
-              return Container(
+              return FlatCard(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
-                  vertical: 12,
-                ),
-                decoration: BoxDecoration(
-                  color: theme.cardColor,
-                  borderRadius: BorderRadius.circular(AppTheme.radius),
-                  border: Border.all(color: theme.dividerColor, width: 1.0),
+                  vertical: 14,
                 ),
                 child: Row(
                   children: [
-                    Container(
-                      width: 36,
-                      height: 36,
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withValues(
-                          alpha: 0.12,
-                        ),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(
-                        Icons.donut_large_rounded,
-                        size: 20,
-                        color: theme.colorScheme.primary,
-                      ),
+                    FlatIconBadge(
+                      icon: Icons.donut_large_rounded,
+                      color: theme.colorScheme.primary,
                     ),
                     const SizedBox(width: 12),
                     Expanded(
@@ -416,46 +381,30 @@ class MainTab extends StatelessWidget {
                                   activePool != null
                                       ? activePool.name
                                       : 'Temporary Group Pool',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 13,
-                                  ),
+                                  style: theme.textTheme.titleSmall,
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
                               if (activePool != null) ...[
-                                const SizedBox(width: 6),
-                                Container(
+                                const SizedBox(width: 8),
+                                FlatPill(
+                                  label: 'Temp',
+                                  color: theme.colorScheme.primary,
+                                  fontSize: 10,
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 6,
-                                    vertical: 1,
-                                  ),
-                                  decoration: AppTheme.squircleDecoration(
-                                    color: theme.colorScheme.primary.withValues(
-                                      alpha: 0.12,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    'Temp',
-                                    style: TextStyle(
-                                      fontSize: 9,
-                                      fontWeight: FontWeight.bold,
-                                      color: theme.colorScheme.primary,
-                                    ),
+                                    horizontal: 8,
+                                    vertical: 2,
                                   ),
                                 ),
                               ],
                             ],
                           ),
-                          const SizedBox(height: 2),
+                          const SizedBox(height: 3),
                           Text(
                             activePool != null
                                 ? 'Pool: $pCurrency${NumberFormat('#,##0.00').format(activePool.totalPooled)} • ${activePool.participants.length} ${activePool.participants.length == 1 ? 'person' : 'people'}'
                                 : 'Split a meal & track change back — isolated from your wallets.',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: theme.colorScheme.secondary,
-                            ),
+                            style: theme.textTheme.bodySmall,
                           ),
                         ],
                       ),
@@ -471,8 +420,12 @@ class MainTab extends StatelessWidget {
                         );
                       },
                       style: TextButton.styleFrom(
+                        backgroundColor: theme.colorScheme.primaryContainer,
                         visualDensity: VisualDensity.compact,
-                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
                       ),
                       child: const Text('Pool'),
                     ),
@@ -482,165 +435,261 @@ class MainTab extends StatelessWidget {
             },
           ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
 
-          // ── Accounts Overview ───────────────────────────────────────
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Accounts Overview',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              if (onAddAccount != null)
-                TextButton.icon(
-                  onPressed: onAddAccount,
-                  icon: const Icon(Icons.add, size: 16),
-                  label: const Text('Add Account'),
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                ),
-            ],
+          // ── Accounts ────────────────────────────────────────────────
+          FlatSectionHeader(
+            title: 'Accounts',
+            trailing: widget.onAddAccount != null
+                ? TextButton.icon(
+                    onPressed: widget.onAddAccount,
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text('Add Account'),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                  )
+                : null,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           if (provider.accounts.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(20.0),
-              decoration: BoxDecoration(
-                color: theme.cardColor,
-                borderRadius: BorderRadius.circular(AppTheme.radius),
-                border: Border.all(color: theme.dividerColor, width: 1.0),
-              ),
-              child: Center(
-                child: Column(
-                  children: [
-                    Icon(
-                      Icons.account_balance_wallet_outlined,
-                      size: 32,
-                      color: theme.colorScheme.secondary,
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'No accounts yet',
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Add your bank, e-wallet, or cash account to begin.',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.secondary,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
+            FlatCard(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                children: [
+                  FlatIconBadge(
+                    icon: Icons.account_balance_wallet_outlined,
+                    color: theme.colorScheme.secondary,
+                    size: 48,
+                    iconSize: 24,
+                    radius: 16,
+                  ),
+                  const SizedBox(height: 12),
+                  Text('No accounts yet', style: theme.textTheme.titleSmall),
+                  const SizedBox(height: 4),
+                  Text(
+                    'Add your bank, e-wallet, or cash account to begin.',
+                    style: theme.textTheme.bodySmall,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
               ),
             )
           else
             Column(
               children: provider.accounts.map((acc) {
                 final accColor = Color(acc.colorHex);
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 8.0),
+                final isLow = acc.currentBalance < acc.minBalance;
+                return FlatCard(
+                  margin: const EdgeInsets.only(bottom: 10.0),
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 12,
+                    horizontal: 16,
+                    vertical: 14,
                   ),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    borderRadius: BorderRadius.circular(AppTheme.radius),
-                    border: Border.all(color: theme.dividerColor, width: 1.0),
-                  ),
+                  onTap: widget.onEditAccount != null
+                      ? () => widget.onEditAccount!(acc)
+                      : null,
                   child: Row(
                     children: [
                       Container(
-                        width: 10,
+                        width: 6,
                         height: 36,
                         decoration: BoxDecoration(
                           color: accColor,
-                          borderRadius: BorderRadius.circular(2),
+                          borderRadius: BorderRadius.circular(
+                            AppTheme.pillRadius,
+                          ),
                         ),
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 14),
                       Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        child: Row(
                           children: [
-                            Text(
-                              acc.name,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.bold,
-                                fontSize: 14,
+                            Flexible(
+                              child: Text(
+                                acc.name,
+                                style: theme.textTheme.titleSmall,
+                                overflow: TextOverflow.ellipsis,
                               ),
                             ),
-                            if (acc.minBalance > 0)
-                              Text(
-                                'Min: $currency${acc.minBalance.toStringAsFixed(2)}',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: theme.colorScheme.secondary,
+                            if (isLow) ...[
+                              const SizedBox(width: 6),
+                              FlatPill(
+                                label: 'Low',
+                                color: expenseColor,
+                                fontSize: 10,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
                                 ),
                               ),
+                            ],
                           ],
                         ),
                       ),
+                      const SizedBox(width: 8),
                       Text(
                         isHidden
                             ? '$currency ••••••'
                             : '$currency${NumberFormat('#,##0.00').format(acc.currentBalance)}',
-                        style: TextStyle(
-                          fontWeight: FontWeight.bold,
-                          fontSize: 15,
-                          letterSpacing: isHidden ? 1.5 : 0,
-                          color: acc.currentBalance < acc.minBalance
-                              ? Colors.red
-                              : null,
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: isHidden ? 1.5 : -0.2,
+                          color: isLow ? expenseColor : null,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
+                      if (widget.onEditAccount != null) ...[
+                        const SizedBox(width: 6),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: theme.colorScheme.secondary,
+                        ),
+                      ],
                     ],
                   ),
                 );
               }).toList(),
             ),
 
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
+
+          // ── Categories ──────────────────────────────────────────────
+          FlatSectionHeader(
+            title: 'Categories',
+            trailing: widget.onAddCategory != null
+                ? TextButton.icon(
+                    onPressed: widget.onAddCategory,
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text('Add Category'),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                  )
+                : null,
+          ),
+          const SizedBox(height: 10),
+          if (provider.categories.isEmpty)
+            FlatCard(
+              padding: const EdgeInsets.all(24.0),
+              child: Text(
+                'No categories yet. Add one to start tracking!',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.secondary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            )
+          else
+            FlatCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ...(_showAllCategories || provider.categories.length <= 5
+                          ? provider.categories
+                          : provider.categories.take(5))
+                      .map((cat) {
+                        final catColor = Color(cat.colorHex);
+                        final budgetStr = cat.dailyBudgetLimit != null
+                            ? '$currency${cat.dailyBudgetLimit!.toStringAsFixed(0)}/d'
+                            : cat.weeklyBudgetLimit != null
+                            ? '$currency${cat.weeklyBudgetLimit!.toStringAsFixed(0)}/w'
+                            : cat.monthlyBudgetLimit != null
+                            ? '$currency${cat.monthlyBudgetLimit!.toStringAsFixed(0)}/m'
+                            : null;
+                        return InkWell(
+                          onTap: widget.onEditCategory != null
+                              ? () => widget.onEditCategory!(cat)
+                              : null,
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 10,
+                                  height: 10,
+                                  decoration: BoxDecoration(
+                                    color: catColor,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    cat.name,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                if (budgetStr != null) ...[
+                                  FlatPill(
+                                    label: budgetStr,
+                                    color: catColor,
+                                    fontSize: 10.5,
+                                  ),
+                                  const SizedBox(width: 6),
+                                ],
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 18,
+                                  color: theme.colorScheme.secondary.withValues(
+                                    alpha: 0.6,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                  if (provider.categories.length > 5) ...[
+                    const Divider(height: 1),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: () => setState(
+                          () => _showAllCategories = !_showAllCategories,
+                        ),
+                        child: Text(
+                          _showAllCategories
+                              ? 'Show less'
+                              : 'Show all (${provider.categories.length})',
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+
+          const SizedBox(height: 24),
 
           // ── Recent Activity ─────────────────────────────────────────
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Recent Activity',
-                style: theme.textTheme.titleMedium?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              if (onNavigateToTab != null)
-                TextButton(
-                  onPressed: () => onNavigateToTab!(1), // Go to Wallet tab
-                  style: TextButton.styleFrom(
-                    visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
-                  ),
-                  child: const Text('View All'),
-                ),
-            ],
+          FlatSectionHeader(
+            title: 'Recent Activity',
+            trailing: widget.onNavigateToTab != null
+                ? TextButton(
+                    onPressed: () => widget.onNavigateToTab!(1),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                    child: const Text('View All'),
+                  )
+                : null,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           if (recentTransactions.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(20.0),
-              decoration: BoxDecoration(
-                color: theme.cardColor,
-                borderRadius: BorderRadius.circular(AppTheme.radius),
-                border: Border.all(color: theme.dividerColor, width: 1.0),
-              ),
+            FlatCard(
+              padding: const EdgeInsets.all(24.0),
               child: Center(
                 child: Text(
                   'No transactions recorded yet.',
@@ -663,38 +712,28 @@ class MainTab extends StatelessWidget {
                 final catColor = cat?.colorHex != null
                     ? Color(cat!.colorHex)
                     : null;
+                final txColor = isInc
+                    ? incomeColor
+                    : (isTransfer ? transferColor : expenseColor);
 
-                return Container(
-                  margin: const EdgeInsets.only(bottom: 8.0),
+                return FlatCard(
+                  margin: const EdgeInsets.only(bottom: 10.0),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 14,
                     vertical: 12,
                   ),
-                  decoration: BoxDecoration(
-                    color: theme.cardColor,
-                    borderRadius: BorderRadius.circular(AppTheme.radius),
-                    border: Border.all(color: theme.dividerColor, width: 1.0),
-                  ),
+                  onTap: widget.onEditTransaction != null
+                      ? () => widget.onEditTransaction!(tx)
+                      : null,
                   child: Row(
                     children: [
-                      CircleAvatar(
-                        radius: 18,
-                        backgroundColor: isInc
-                            ? Colors.green.withValues(alpha: 0.15)
-                            : (isTransfer
-                                  ? Colors.blue.withValues(alpha: 0.15)
-                                  : Colors.red.withValues(alpha: 0.15)),
-                        child: Icon(
-                          isTransfer
-                              ? Icons.swap_horiz
-                              : (isInc
-                                    ? Icons.keyboard_arrow_down_rounded
-                                    : Icons.keyboard_arrow_up_rounded),
-                          size: 18,
-                          color: isInc
-                              ? Colors.green
-                              : (isTransfer ? Colors.blue : Colors.red),
-                        ),
+                      FlatIconBadge(
+                        icon: isTransfer
+                            ? Icons.swap_horiz_rounded
+                            : (isInc
+                                  ? Icons.keyboard_arrow_down_rounded
+                                  : Icons.keyboard_arrow_up_rounded),
+                        color: txColor,
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -710,50 +749,32 @@ class MainTab extends StatelessWidget {
                                         : (isTransfer
                                               ? 'Transfer'
                                               : (isInc ? 'Income' : 'Expense')),
-                                    style: const TextStyle(
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 13,
-                                    ),
+                                    style: theme.textTheme.titleSmall,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                   ),
                                 ),
                                 if (cat != null) ...[
-                                  const SizedBox(width: 6),
-                                  Container(
+                                  const SizedBox(width: 8),
+                                  FlatPill(
+                                    label: cat.name,
+                                    color:
+                                        catColor ?? theme.colorScheme.primary,
+                                    fontSize: 10,
                                     padding: const EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 1,
-                                    ),
-                                    decoration: AppTheme.squircleDecoration(
-                                      color:
-                                          (catColor ??
-                                                  theme.colorScheme.primary)
-                                              .withValues(alpha: 0.15),
-                                    ),
-                                    child: Text(
-                                      cat.name,
-                                      style: TextStyle(
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.bold,
-                                        color:
-                                            catColor ??
-                                            theme.colorScheme.primary,
-                                      ),
+                                      horizontal: 8,
+                                      vertical: 2,
                                     ),
                                   ),
                                 ],
                               ],
                             ),
-                            const SizedBox(height: 2),
+                            const SizedBox(height: 3),
                             Text(
                               DateFormat(
                                 'MMM d, yyyy • hh:mm a',
                               ).format(tx.date),
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: theme.colorScheme.secondary,
-                              ),
+                              style: theme.textTheme.bodySmall,
                             ),
                           ],
                         ),
@@ -763,13 +784,11 @@ class MainTab extends StatelessWidget {
                         isHidden
                             ? '••••••'
                             : '${isInc ? '+' : (isTransfer ? '' : '-')}$currency${NumberFormat('#,##0.00').format(tx.amount)}',
-                        style: TextStyle(
-                          color: isInc
-                              ? Colors.green
-                              : (isTransfer ? Colors.blueGrey : Colors.red),
-                          fontWeight: FontWeight.bold,
-                          fontSize: 14,
-                          letterSpacing: isHidden ? 1.5 : 0,
+                        style: theme.textTheme.titleSmall?.copyWith(
+                          color: isHidden ? null : txColor,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: isHidden ? 1.5 : -0.2,
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ],
@@ -777,8 +796,6 @@ class MainTab extends StatelessWidget {
                 );
               }).toList(),
             ),
-
-          const SizedBox(height: 80), // Padding to avoid FAB overlap
         ],
       ),
     );

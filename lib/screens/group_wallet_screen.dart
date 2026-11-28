@@ -1042,13 +1042,12 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
         // Profile Chip / Button
         InkWell(
           onTap: () => _showProfileDialog(context, provider.profile),
-          customBorder: AppTheme.squircleShape(radius: 12),
+          borderRadius: BorderRadius.circular(AppTheme.pillRadius),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: AppTheme.squircleDecoration(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
               color: theme.cardColor,
-              radius: 12,
-              side: BorderSide(color: theme.dividerColor),
+              borderRadius: BorderRadius.circular(AppTheme.pillRadius),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -1057,7 +1056,7 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
                   radius: 10,
                   backgroundColor: provider.hasProfile
                       ? Color(provider.profile!.colorHex)
-                      : Colors.grey,
+                      : theme.colorScheme.secondary,
                   child: Text(
                     provider.hasProfile && provider.profile!.name.isNotEmpty
                         ? provider.profile!.name[0].toUpperCase()
@@ -1072,12 +1071,14 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
                 const SizedBox(width: 8),
                 Text(
                   provider.hasProfile ? provider.profile!.name : 'Set Profile',
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
+                  style: theme.textTheme.labelLarge,
                 ),
                 const SizedBox(width: 4),
-                Icon(Icons.edit, size: 12, color: theme.colorScheme.secondary),
+                Icon(
+                  Icons.edit_outlined,
+                  size: 13,
+                  color: theme.colorScheme.secondary,
+                ),
               ],
             ),
           ),
@@ -1086,23 +1087,24 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
         // Supabase Status Badge
         InkWell(
           onTap: () => _showSupabaseConfigDialog(context),
-          customBorder: AppTheme.squircleShape(radius: 12),
+          borderRadius: BorderRadius.circular(AppTheme.pillRadius),
           child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            decoration: AppTheme.squircleDecoration(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
               color: theme.cardColor,
-              radius: 12,
-              side: BorderSide(color: theme.dividerColor),
+              borderRadius: BorderRadius.circular(AppTheme.pillRadius),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.cloud,
-                  size: 14,
+                  Icons.cloud_outlined,
+                  size: 15,
                   color: provider.isConnected && provider.isTablesReady
-                      ? Colors.green
-                      : (provider.isConnected ? Colors.orange : Colors.grey),
+                      ? AppTheme.incomeColor(theme.brightness)
+                      : (provider.isConnected
+                            ? AppTheme.warningColor(theme.brightness)
+                            : theme.colorScheme.secondary),
                 ),
                 const SizedBox(width: 6),
                 Text(
@@ -1113,10 +1115,12 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
                             : 'Setup Supabase'),
                   style: TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w600,
                     color: provider.isConnected && provider.isTablesReady
-                        ? Colors.green
-                        : (provider.isConnected ? Colors.orange : null),
+                        ? AppTheme.incomeColor(theme.brightness)
+                        : (provider.isConnected
+                              ? AppTheme.warningColor(theme.brightness)
+                              : theme.colorScheme.secondary),
                   ),
                 ),
               ],
@@ -1134,7 +1138,6 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         children: [
@@ -1175,7 +1178,6 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         children: [
@@ -1307,7 +1309,6 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         children: [
@@ -1366,7 +1367,6 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(color: theme.dividerColor),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1671,7 +1671,6 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1731,9 +1730,8 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: theme.scaffoldBackgroundColor,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: theme.dividerColor),
+                    color: AppTheme.surfaceSubtle(context),
+                    borderRadius: BorderRadius.circular(AppTheme.innerRadius),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1773,9 +1771,8 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
                 child: Container(
                   padding: const EdgeInsets.all(12),
                   decoration: BoxDecoration(
-                    color: theme.scaffoldBackgroundColor,
-                    borderRadius: BorderRadius.circular(6),
-                    border: Border.all(color: theme.dividerColor),
+                    color: AppTheme.surfaceSubtle(context),
+                    borderRadius: BorderRadius.circular(AppTheme.innerRadius),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -1833,7 +1830,6 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2008,7 +2004,6 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
                 decoration: BoxDecoration(
                   color: theme.cardColor,
                   borderRadius: BorderRadius.circular(AppTheme.radius),
-                  border: Border.all(color: theme.dividerColor),
                 ),
                 child: Row(
                   children: [

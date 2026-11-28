@@ -1,22 +1,20 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import '../providers/ledger_provider.dart';
-import '../providers/settings_provider.dart';
-import '../database/budget_database.dart';
-import 'budget_analytics_screen.dart';
-import '../services/export_service.dart';
-import 'transaction_entry_screen.dart';
-import 'loans_and_subscriptions_tab.dart';
-import 'expenses_tab.dart';
 import 'package:flutter_colorpicker/flutter_colorpicker.dart';
+import 'package:provider/provider.dart';
+import '../database/budget_database.dart';
+import '../providers/ledger_provider.dart';
+import '../theme/app_theme.dart';
 import '../utils/math_util.dart';
-import 'settings_screen.dart';
-import 'main_tab.dart';
-import 'group_wallet_screen.dart';
-import 'temp_group_pool_screen.dart';
 import '../widgets/notification_bell.dart';
 import '../widgets/notification_drawer.dart';
-import '../theme/app_theme.dart';
+import 'budget_analytics_screen.dart';
+import 'expenses_tab.dart';
+import 'group_wallet_screen.dart';
+import 'loans_and_subscriptions_tab.dart';
+import 'main_tab.dart';
+import 'settings_screen.dart';
+import 'temp_group_pool_screen.dart';
+import 'transaction_entry_screen.dart';
 
 class BudgetScreen extends StatefulWidget {
   const BudgetScreen({super.key});
@@ -26,8 +24,6 @@ class BudgetScreen extends StatefulWidget {
 }
 
 class _BudgetScreenState extends State<BudgetScreen> {
-  bool _showAllCategories = false;
-
   void _showAccountDialog(BuildContext context, [Account? accountToEdit]) {
     final nameCtrl = TextEditingController(text: accountToEdit?.name ?? '');
     final balanceCtrl = TextEditingController(
@@ -43,7 +39,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setState) {
-            final currentColorHex = selectedColorHex ?? Colors.blue.toARGB32();
+            final theme = Theme.of(context);
+            final currentColorHex =
+                selectedColorHex ?? AppTheme.lightAccent.toARGB32();
 
             return AlertDialog(
               title: Text(
@@ -59,7 +57,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                         labelText: 'Account Name (e.g. GCash)',
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     TextField(
                       controller: balanceCtrl,
                       decoration: const InputDecoration(
@@ -69,7 +67,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                         decimal: true,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     TextField(
                       controller: minBalanceCtrl,
                       decoration: const InputDecoration(
@@ -79,14 +77,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
                         decimal: true,
                       ),
                     ),
-                    const SizedBox(height: 20),
+                    const SizedBox(height: 18),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Account Color:',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
+                        Text('Account Color', style: theme.textTheme.labelLarge),
                         GestureDetector(
                           onTap: () {
                             showDialog(
@@ -107,7 +102,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                                       onPressed: () => Navigator.pop(colorCtx),
                                       child: const Text('Cancel'),
                                     ),
-                                    TextButton(
+                                    FilledButton(
                                       onPressed: () {
                                         setState(() {
                                           selectedColorHex = tempColor
@@ -123,12 +118,14 @@ class _BudgetScreenState extends State<BudgetScreen> {
                             );
                           },
                           child: Container(
-                            width: 50,
+                            width: 48,
                             height: 30,
                             decoration: BoxDecoration(
                               color: Color(currentColorHex),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: Colors.grey.shade400),
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.pillRadius,
+                              ),
+                              border: Border.all(color: theme.dividerColor),
                             ),
                           ),
                         ),
@@ -146,9 +143,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       );
                       Navigator.pop(ctx);
                     },
-                    child: const Text(
+                    child: Text(
                       'Delete',
-                      style: TextStyle(color: Colors.red),
+                      style: TextStyle(color: theme.colorScheme.error),
                     ),
                   ),
                 TextButton(
@@ -220,11 +217,12 @@ class _BudgetScreenState extends State<BudgetScreen> {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setState) {
+            final theme = Theme.of(context);
             final currentColorHex =
                 selectedColorHex ??
                 (isExpense
-                    ? Colors.purple.toARGB32()
-                    : Colors.green.toARGB32());
+                    ? const Color(0xFF8B5CF6).toARGB32()
+                    : AppTheme.incomeColor(theme.brightness).toARGB32());
 
             return AlertDialog(
               title: Text(
@@ -240,11 +238,11 @@ class _BudgetScreenState extends State<BudgetScreen> {
                         labelText: 'Category Name (e.g. Food)',
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 14),
                     Row(
                       children: [
-                        const Text('Type: '),
-                        const SizedBox(width: 8),
+                        Text('Type', style: theme.textTheme.labelLarge),
+                        const SizedBox(width: 12),
                         ChoiceChip(
                           label: const Text('Expense'),
                           selected: isExpense,
@@ -266,20 +264,17 @@ class _BudgetScreenState extends State<BudgetScreen> {
                         ),
                       ],
                     ),
-                    if (isExpense) const SizedBox(height: 12),
+                    if (isExpense) const SizedBox(height: 14),
                     if (isExpense)
                       Row(
                         children: [
                           Expanded(
-                            flex: 1,
-                            child: DropdownButton<String>(
-                              value: selectedPeriod,
+                            flex: 2,
+                            child: DropdownButtonFormField<String>(
+                              initialValue: selectedPeriod,
                               isExpanded: true,
-                              underline: Container(
-                                height: 1,
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurface.withValues(alpha: 0.5),
+                              decoration: const InputDecoration(
+                                labelText: 'Period',
                               ),
                               items: ['Daily', 'Weekly', 'Monthly']
                                   .map(
@@ -298,13 +293,13 @@ class _BudgetScreenState extends State<BudgetScreen> {
                               },
                             ),
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 10),
                           Expanded(
-                            flex: 2,
+                            flex: 3,
                             child: TextField(
                               controller: limitCtrl,
                               decoration: const InputDecoration(
-                                labelText: 'Budget Limit (Optional)',
+                                labelText: 'Limit (Optional)',
                               ),
                               keyboardType:
                                   const TextInputType.numberWithOptions(
@@ -314,13 +309,13 @@ class _BudgetScreenState extends State<BudgetScreen> {
                           ),
                         ],
                       ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 18),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'Category Color:',
-                          style: TextStyle(fontWeight: FontWeight.bold),
+                        Text(
+                          'Category Color',
+                          style: theme.textTheme.labelLarge,
                         ),
                         GestureDetector(
                           onTap: () {
@@ -342,7 +337,7 @@ class _BudgetScreenState extends State<BudgetScreen> {
                                       onPressed: () => Navigator.pop(colorCtx),
                                       child: const Text('Cancel'),
                                     ),
-                                    TextButton(
+                                    FilledButton(
                                       onPressed: () {
                                         setState(() {
                                           selectedColorHex = tempColor
@@ -358,12 +353,14 @@ class _BudgetScreenState extends State<BudgetScreen> {
                             );
                           },
                           child: Container(
-                            width: 50,
+                            width: 48,
                             height: 30,
                             decoration: BoxDecoration(
                               color: Color(currentColorHex),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: Colors.grey.shade400),
+                              borderRadius: BorderRadius.circular(
+                                AppTheme.pillRadius,
+                              ),
+                              border: Border.all(color: theme.dividerColor),
                             ),
                           ),
                         ),
@@ -381,9 +378,9 @@ class _BudgetScreenState extends State<BudgetScreen> {
                       );
                       Navigator.pop(ctx);
                     },
-                    child: const Text(
+                    child: Text(
                       'Delete',
-                      style: TextStyle(color: Colors.red),
+                      style: TextStyle(color: theme.colorScheme.error),
                     ),
                   ),
                 TextButton(
@@ -447,117 +444,103 @@ class _BudgetScreenState extends State<BudgetScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<LedgerProvider>();
-    final settings = context.watch<SettingsProvider>();
-    final currency = settings.currency;
-    final theme = Theme.of(context);
-
-    final totalMoney = provider.accounts.fold(
-      0.0,
-      (sum, acc) => sum + acc.currentBalance,
-    );
-    final totalExpenses = provider.recentTransactions
-        .where((tx) => tx.transactionType == TransactionType.expense.index)
-        .fold(0.0, (sum, tx) => sum + tx.amount);
-
     return DefaultTabController(
-      length: 5,
+      length: 4,
       child: Scaffold(
         appBar: AppBar(
-          title: Builder(
-            builder: (context) {
-              final tabController = DefaultTabController.of(context);
-              return AnimatedBuilder(
-                animation: tabController,
-                builder: (context, _) {
-                  const titles = [
-                    'Main',
-                    'Wallet',
-                    'Expenses',
-                    'Loans & Subs',
-                    'Analytics',
-                  ];
-                  final index = tabController.index;
-                  return Text(
-                    index >= 0 && index < titles.length
-                        ? titles[index]
-                        : 'BudgetKo',
-                  );
-                },
-              );
-            },
-          ),
-          centerTitle: true,
           leadingWidth: 100,
-          leading: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              IconButton(
-                icon: const Icon(Icons.file_download),
-                onPressed: () async {
-                  final db = context.read<BudgetDatabase>();
-                  await DataExportService(db).exportLedgerToCsv();
-                },
-                tooltip: 'Export to CSV',
-              ),
-              DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: currency,
-                  icon: const Icon(Icons.keyboard_arrow_down_rounded),
-                  onChanged: (String? newValue) {
-                    if (newValue != null) {
-                      settings.setCurrency(newValue);
-                    }
+          leading: Padding(
+            padding: const EdgeInsets.only(left: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.groups_rounded, size: 21),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const GroupWalletScreen(),
+                      ),
+                    );
                   },
-                  items: <String>['\$', '€', '£', '¥', '₱', '₹', '₽']
-                      .map<DropdownMenuItem<String>>((String value) {
-                        return DropdownMenuItem<String>(
-                          value: value,
-                          child: Text(value),
-                        );
-                      })
-                      .toList(),
+                  tooltip: 'Group Wallet Window',
                 ),
-              ),
-            ],
+                IconButton(
+                  icon: const Icon(Icons.donut_large_rounded, size: 20),
+                  onPressed: () {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const TempGroupPoolScreen(),
+                      ),
+                    );
+                  },
+                  tooltip: 'Temporary Group Pool',
+                ),
+              ],
+            ),
           ),
-          bottom: const TabBar(
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: [
-              Tab(text: 'Main'),
-              Tab(text: 'Wallet'),
-              Tab(text: 'Expenses'),
-              Tab(text: 'Loans & Subs'),
-              Tab(text: 'Analytics'),
-            ],
+          bottom: const PreferredSize(
+            preferredSize: Size.fromHeight(48),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 8),
+              child: TabBar(
+                isScrollable: false,
+                labelPadding: EdgeInsets.zero,
+                indicatorPadding: EdgeInsets.symmetric(
+                  horizontal: 2,
+                  vertical: 6,
+                ),
+                tabs: [
+                  Tab(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Wallet', maxLines: 1, softWrap: false),
+                      ),
+                    ),
+                  ),
+                  Tab(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Expenses', maxLines: 1, softWrap: false),
+                      ),
+                    ),
+                  ),
+                  Tab(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          'Loans & Subs',
+                          maxLines: 1,
+                          softWrap: false,
+                        ),
+                      ),
+                    ),
+                  ),
+                  Tab(
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: 6),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text('Analytics', maxLines: 1, softWrap: false),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
           actions: [
-            IconButton(
-              icon: const Icon(Icons.donut_large_rounded),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => const TempGroupPoolScreen(),
-                  ),
-                );
-              },
-              tooltip: 'Temporary Group Pool',
-            ),
-            IconButton(
-              icon: const Icon(Icons.groups_rounded),
-              onPressed: () {
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const GroupWalletScreen()),
-                );
-              },
-              tooltip: 'Group Wallet Window',
-            ),
             const NotificationBell(),
             IconButton(
-              icon: const Icon(Icons.settings_rounded),
+              icon: const Icon(Icons.settings_outlined, size: 20),
               onPressed: () {
                 Navigator.push(
                   context,
@@ -575,374 +558,39 @@ class _BudgetScreenState extends State<BudgetScreen> {
               builder: (tabCtx) {
                 return MainTab(
                   onAddAccount: () => _showAccountDialog(context),
+                  onEditAccount: (acc) => _showAccountDialog(context, acc),
+                  onAddCategory: () => _showCategoryDialog(context),
+                  onEditCategory: (cat) => _showCategoryDialog(context, cat),
+                  onEditTransaction: (tx) {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) =>
+                            TransactionEntryScreen(transactionToEdit: tx),
+                      ),
+                    );
+                  },
                   onNavigateToTab: (index) {
                     DefaultTabController.of(tabCtx).animateTo(index);
                   },
                 );
               },
             ),
-            SingleChildScrollView(
-              padding: const EdgeInsets.all(16.0),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          Text('Accounts', style: theme.textTheme.titleLarge),
-                          const SizedBox(width: 8),
-                          Text(
-                            settings.hideTotalAmount
-                                ? '($currency••••••)'
-                                : '($currency${totalMoney.toStringAsFixed(2)})',
-                            style: theme.textTheme.titleMedium,
-                          ),
-                        ],
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.add),
-                        onPressed: () => _showAccountDialog(context),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  if (provider.accounts.isEmpty)
-                    const Text('No accounts yet. Add one to start tracking!')
-                  else
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: provider.accounts.map((acc) {
-                        final accColor = Color(acc.colorHex);
-                        return Padding(
-                          padding: const EdgeInsets.only(bottom: 6.0),
-                          child: InkWell(
-                            onTap: () => _showAccountDialog(context, acc),
-                            borderRadius: BorderRadius.circular(6),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 12,
-                              ),
-                              decoration: BoxDecoration(
-                                color: theme.cardColor,
-                                borderRadius: BorderRadius.circular(6),
-                                border: Border.all(
-                                  color: theme.dividerColor,
-                                  width: 1.0,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Container(
-                                        width: 8,
-                                        height: 8,
-                                        margin: const EdgeInsets.only(
-                                          right: 10,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: accColor,
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                      if (acc.currentBalance < acc.minBalance)
-                                        const Padding(
-                                          padding: EdgeInsets.only(right: 6.0),
-                                          child: Icon(
-                                            Icons.error,
-                                            color: Colors.red,
-                                            size: 16,
-                                          ),
-                                        ),
-                                      Text(
-                                        '${acc.name}: $currency${acc.currentBalance.toStringAsFixed(2)}',
-                                        style: theme.textTheme.titleMedium
-                                            ?.copyWith(
-                                              fontWeight: FontWeight.w500,
-                                            ),
-                                      ),
-                                    ],
-                                  ),
-                                  Icon(
-                                    Icons.chevron_right,
-                                    size: 18,
-                                    color: theme.colorScheme.secondary,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        );
-                      }).toList(),
-                    ),
-
-                  const SizedBox(height: 24),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Text('Categories', style: theme.textTheme.titleLarge),
-                      IconButton(
-                        icon: const Icon(Icons.add),
-                        onPressed: () => _showCategoryDialog(context),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  if (provider.categories.isEmpty)
-                    const Text('No categories yet. Add one to start tracking!')
-                  else
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ...(_showAllCategories ||
-                                    provider.categories.length <= 5
-                                ? provider.categories
-                                : provider.categories.take(5))
-                            .map((cat) {
-                              final catColor = Color(cat.colorHex);
-                              final budgetStr = cat.dailyBudgetLimit != null
-                                  ? ' ($currency${cat.dailyBudgetLimit!.toStringAsFixed(0)}/d)'
-                                  : cat.weeklyBudgetLimit != null
-                                  ? ' ($currency${cat.weeklyBudgetLimit!.toStringAsFixed(0)}/w)'
-                                  : cat.monthlyBudgetLimit != null
-                                  ? ' ($currency${cat.monthlyBudgetLimit!.toStringAsFixed(0)}/m)'
-                                  : '';
-                              return InkWell(
-                                onTap: () => _showCategoryDialog(context, cat),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 6.0,
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        width: 8,
-                                        height: 8,
-                                        margin: const EdgeInsets.only(
-                                          right: 10,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: catColor,
-                                          shape: BoxShape.circle,
-                                        ),
-                                      ),
-                                      Expanded(
-                                        child: Text(
-                                          '${cat.name}$budgetStr',
-                                          style: theme.textTheme.bodyMedium
-                                              ?.copyWith(
-                                                fontWeight: FontWeight.w500,
-                                              ),
-                                        ),
-                                      ),
-                                      Icon(
-                                        Icons.chevron_right,
-                                        size: 16,
-                                        color: theme.colorScheme.secondary
-                                            .withValues(alpha: 0.5),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            }),
-                        if (provider.categories.length > 5) ...[
-                          const SizedBox(height: 4),
-                          TextButton(
-                            onPressed: () => setState(
-                              () => _showAllCategories = !_showAllCategories,
-                            ),
-                            style: TextButton.styleFrom(
-                              padding: EdgeInsets.zero,
-                              minimumSize: Size.zero,
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            child: Text(
-                              _showAllCategories ? 'Show less' : 'Show all',
-                              style: TextStyle(
-                                fontSize: 13,
-                                color: theme.colorScheme.primary,
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-
-                  const SizedBox(height: 24),
-                  Text(
-                    'Recent Transactions',
-                    style: theme.textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 8),
-
-                  // Transactions List
-                  ListView.builder(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: provider.recentTransactions.length > 5
-                        ? 5
-                        : provider.recentTransactions.length,
-                    itemBuilder: (context, index) {
-                      final tx = provider.recentTransactions[index];
-                      final isInc =
-                          tx.transactionType == TransactionType.income.index;
-                      final isTransfer =
-                          tx.transactionType == TransactionType.transfer.index;
-
-                      BudgetCategory? cat;
-                      if (tx.categoryId != null) {
-                        for (final c in provider.categories) {
-                          if (c.id == tx.categoryId) {
-                            cat = c;
-                            break;
-                          }
-                        }
-                      }
-                      final catColor = cat != null ? Color(cat.colorHex) : null;
-
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4),
-                        child: ListTile(
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => TransactionEntryScreen(
-                                  transactionToEdit: tx,
-                                ),
-                              ),
-                            );
-                          },
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(6),
-                            side: BorderSide(
-                              color: theme.dividerColor,
-                              width: 1.0,
-                            ),
-                          ),
-                          tileColor: theme.cardColor,
-                          leading: CircleAvatar(
-                            backgroundColor: isInc
-                                ? Colors.green.withValues(alpha: 0.15)
-                                : (isTransfer
-                                      ? Colors.blueGrey.withValues(alpha: 0.15)
-                                      : Colors.red.withValues(alpha: 0.15)),
-                            child: Icon(
-                              isTransfer
-                                  ? Icons.swap_horiz
-                                  : (isInc
-                                        ? Icons.keyboard_arrow_up_rounded
-                                        : Icons.keyboard_arrow_down_rounded),
-                              color: isInc
-                                  ? Colors.green
-                                  : (isTransfer ? Colors.blueGrey : Colors.red),
-                            ),
-                          ),
-                          title: Row(
-                            children: [
-                              Expanded(
-                                child: Text(
-                                  tx.notes ??
-                                      (isTransfer
-                                          ? 'Transfer'
-                                          : (isInc ? 'Income' : 'Expense')),
-                                ),
-                              ),
-                              if (cat != null) ...[
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 2,
-                                  ),
-                                  decoration: AppTheme.squircleDecoration(
-                                    color: catColor!.withValues(alpha: 0.15),
-                                    side: BorderSide(
-                                      color: catColor.withValues(alpha: 0.3),
-                                      width: 1,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    cat.name,
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.bold,
-                                      color: catColor,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          subtitle: Text(tx.date.toString().split('.')[0]),
-                          trailing: Text(
-                            '${isInc ? '+' : (isTransfer ? '' : '-')}$currency${tx.amount.toStringAsFixed(2)}',
-                            style: TextStyle(
-                              color: isInc
-                                  ? Colors.green
-                                  : (isTransfer ? Colors.blueGrey : Colors.red),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 16,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(height: 16),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 8.0),
-                    child: Text(
-                      'Total Expenses: $currency${totalExpenses.toStringAsFixed(2)}',
-                      style: theme.textTheme.titleMedium,
-                    ),
-                  ),
-                ],
-              ),
-            ),
             const ExpensesTab(),
             const LoansAndSubscriptionsTab(),
             const BudgetAnalyticsTab(),
           ],
         ),
-        floatingActionButton: () {
-          final isDark = theme.brightness == Brightness.dark;
-          final fabFgColor = isDark
-              ? theme.scaffoldBackgroundColor
-              : Colors.white;
-          return FloatingActionButton.extended(
-            elevation: 0,
-            highlightElevation: 0,
-            hoverElevation: 1,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(6),
-              side: BorderSide(color: theme.dividerColor, width: 1.0),
-            ),
-            backgroundColor: theme.colorScheme.primary,
-            foregroundColor: fabFgColor,
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => const TransactionEntryScreen(),
-                ),
-              );
-            },
-            icon: Icon(Icons.add, color: fabFgColor),
-            label: Text(
-              'Add Transaction',
-              style: TextStyle(color: fabFgColor, fontWeight: FontWeight.w500),
-            ),
-          );
-        }(),
+        floatingActionButton: FloatingActionButton.extended(
+          onPressed: () {
+            Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const TransactionEntryScreen()),
+            );
+          },
+          icon: const Icon(Icons.add_rounded, size: 20),
+          label: const Text('Add Transaction'),
+        ),
       ),
     );
   }
