@@ -11,11 +11,30 @@ import '../widgets/flat_components.dart';
 import 'group_wallet_screen.dart';
 import 'temp_group_pool_screen.dart';
 
-class MainTab extends StatelessWidget {
+class MainTab extends StatefulWidget {
   final VoidCallback? onAddAccount;
+  final ValueChanged<Account>? onEditAccount;
+  final VoidCallback? onAddCategory;
+  final ValueChanged<BudgetCategory>? onEditCategory;
+  final ValueChanged<LedgerTransaction>? onEditTransaction;
   final ValueChanged<int>? onNavigateToTab;
 
-  const MainTab({super.key, this.onAddAccount, this.onNavigateToTab});
+  const MainTab({
+    super.key,
+    this.onAddAccount,
+    this.onEditAccount,
+    this.onAddCategory,
+    this.onEditCategory,
+    this.onEditTransaction,
+    this.onNavigateToTab,
+  });
+
+  @override
+  State<MainTab> createState() => _MainTabState();
+}
+
+class _MainTabState extends State<MainTab> {
+  bool _showAllCategories = false;
 
   String _formatAmount(double amount, String currency, bool isHidden) {
     if (isHidden) {
@@ -418,12 +437,12 @@ class MainTab extends StatelessWidget {
 
           const SizedBox(height: 24),
 
-          // ── Accounts Overview ───────────────────────────────────────
+          // ── Accounts ────────────────────────────────────────────────
           FlatSectionHeader(
-            title: 'Accounts Overview',
-            trailing: onAddAccount != null
+            title: 'Accounts',
+            trailing: widget.onAddAccount != null
                 ? TextButton.icon(
-                    onPressed: onAddAccount,
+                    onPressed: widget.onAddAccount,
                     icon: const Icon(Icons.add_rounded, size: 16),
                     label: const Text('Add Account'),
                     style: TextButton.styleFrom(
@@ -468,6 +487,9 @@ class MainTab extends StatelessWidget {
                     horizontal: 16,
                     vertical: 14,
                   ),
+                  onTap: widget.onEditAccount != null
+                      ? () => widget.onEditAccount!(acc)
+                      : null,
                   child: Row(
                     children: [
                       Container(
@@ -482,8 +504,31 @@ class MainTab extends StatelessWidget {
                       ),
                       const SizedBox(width: 14),
                       Expanded(
-                        child: Text(acc.name, style: theme.textTheme.titleSmall),
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                acc.name,
+                                style: theme.textTheme.titleSmall,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (isLow) ...[
+                              const SizedBox(width: 6),
+                              FlatPill(
+                                label: 'Low',
+                                color: expenseColor,
+                                fontSize: 10,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                  vertical: 2,
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
+                      const SizedBox(width: 8),
                       Text(
                         isHidden
                             ? '$currency ••••••'
@@ -495,6 +540,14 @@ class MainTab extends StatelessWidget {
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
+                      if (widget.onEditAccount != null) ...[
+                        const SizedBox(width: 6),
+                        Icon(
+                          Icons.chevron_right_rounded,
+                          size: 18,
+                          color: theme.colorScheme.secondary,
+                        ),
+                      ],
                     ],
                   ),
                 );
@@ -503,12 +556,128 @@ class MainTab extends StatelessWidget {
 
           const SizedBox(height: 24),
 
+          // ── Categories ──────────────────────────────────────────────
+          FlatSectionHeader(
+            title: 'Categories',
+            trailing: widget.onAddCategory != null
+                ? TextButton.icon(
+                    onPressed: widget.onAddCategory,
+                    icon: const Icon(Icons.add_rounded, size: 16),
+                    label: const Text('Add Category'),
+                    style: TextButton.styleFrom(
+                      visualDensity: VisualDensity.compact,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                    ),
+                  )
+                : null,
+          ),
+          const SizedBox(height: 10),
+          if (provider.categories.isEmpty)
+            FlatCard(
+              padding: const EdgeInsets.all(24.0),
+              child: Text(
+                'No categories yet. Add one to start tracking!',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.secondary,
+                ),
+                textAlign: TextAlign.center,
+              ),
+            )
+          else
+            FlatCard(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ...(_showAllCategories || provider.categories.length <= 5
+                          ? provider.categories
+                          : provider.categories.take(5))
+                      .map((cat) {
+                        final catColor = Color(cat.colorHex);
+                        final budgetStr = cat.dailyBudgetLimit != null
+                            ? '$currency${cat.dailyBudgetLimit!.toStringAsFixed(0)}/d'
+                            : cat.weeklyBudgetLimit != null
+                            ? '$currency${cat.weeklyBudgetLimit!.toStringAsFixed(0)}/w'
+                            : cat.monthlyBudgetLimit != null
+                            ? '$currency${cat.monthlyBudgetLimit!.toStringAsFixed(0)}/m'
+                            : null;
+                        return InkWell(
+                          onTap: widget.onEditCategory != null
+                              ? () => widget.onEditCategory!(cat)
+                              : null,
+                          borderRadius: BorderRadius.circular(12),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 4,
+                              vertical: 10,
+                            ),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 10,
+                                  height: 10,
+                                  decoration: BoxDecoration(
+                                    color: catColor,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    cat.name,
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                if (budgetStr != null) ...[
+                                  FlatPill(
+                                    label: budgetStr,
+                                    color: catColor,
+                                    fontSize: 10.5,
+                                  ),
+                                  const SizedBox(width: 6),
+                                ],
+                                Icon(
+                                  Icons.chevron_right_rounded,
+                                  size: 18,
+                                  color: theme.colorScheme.secondary.withValues(
+                                    alpha: 0.6,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                  if (provider.categories.length > 5) ...[
+                    const Divider(height: 1),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: TextButton(
+                        onPressed: () => setState(
+                          () => _showAllCategories = !_showAllCategories,
+                        ),
+                        child: Text(
+                          _showAllCategories
+                              ? 'Show less'
+                              : 'Show all (${provider.categories.length})',
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+
+          const SizedBox(height: 24),
+
           // ── Recent Activity ─────────────────────────────────────────
           FlatSectionHeader(
             title: 'Recent Activity',
-            trailing: onNavigateToTab != null
+            trailing: widget.onNavigateToTab != null
                 ? TextButton(
-                    onPressed: () => onNavigateToTab!(1),
+                    onPressed: () => widget.onNavigateToTab!(1),
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
                       padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -553,6 +722,9 @@ class MainTab extends StatelessWidget {
                     horizontal: 14,
                     vertical: 12,
                   ),
+                  onTap: widget.onEditTransaction != null
+                      ? () => widget.onEditTransaction!(tx)
+                      : null,
                   child: Row(
                     children: [
                       FlatIconBadge(

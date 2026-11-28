@@ -93,22 +93,23 @@ void main() {
       );
     }
 
-    testWidgets('BudgetScreen has 5 tabs without Group tab and no AppBar title', (
-      tester,
-    ) async {
-      await tester.pumpWidget(createTestApp());
-      await tester.pumpAndSettle();
+    testWidgets(
+      'BudgetScreen has 4 merged tabs (Wallet, Expenses, Loans & Subs, Analytics) and no AppBar title',
+      (tester) async {
+        await tester.pumpWidget(createTestApp());
+        await tester.pumpAndSettle();
 
-      expect(find.widgetWithText(Tab, 'Main'), findsOneWidget);
-      expect(find.widgetWithText(Tab, 'Wallet'), findsOneWidget);
-      expect(find.widgetWithText(Tab, 'Group'), findsNothing);
-      expect(find.widgetWithText(Tab, 'Expenses'), findsOneWidget);
-      expect(find.widgetWithText(Tab, 'Loans & Subs'), findsOneWidget);
-      expect(find.widgetWithText(Tab, 'Analytics'), findsOneWidget);
+        expect(find.widgetWithText(Tab, 'Main'), findsNothing);
+        expect(find.widgetWithText(Tab, 'Group'), findsNothing);
+        expect(find.widgetWithText(Tab, 'Wallet'), findsOneWidget);
+        expect(find.widgetWithText(Tab, 'Expenses'), findsOneWidget);
+        expect(find.widgetWithText(Tab, 'Loans & Subs'), findsOneWidget);
+        expect(find.widgetWithText(Tab, 'Analytics'), findsOneWidget);
 
-      final appBar = tester.widget<AppBar>(find.byType(AppBar));
-      expect(appBar.title, isNull);
-    });
+        final appBar = tester.widget<AppBar>(find.byType(AppBar));
+        expect(appBar.title, isNull);
+      },
+    );
 
     testWidgets(
       'Group wallet and temp pool buttons are in the leading top bar and export/currency are in Settings',
