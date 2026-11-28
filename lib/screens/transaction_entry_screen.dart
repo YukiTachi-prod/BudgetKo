@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../providers/settings_provider.dart';
-import '../providers/ledger_provider.dart';
 import '../database/budget_database.dart';
+import '../providers/ledger_provider.dart';
+import '../providers/settings_provider.dart';
+import '../theme/app_theme.dart';
 import '../utils/math_util.dart';
+import '../widgets/flat_components.dart';
 
 class TransactionEntryScreen extends StatefulWidget {
   final LedgerTransaction? transactionToEdit;
@@ -40,7 +42,6 @@ class _TransactionEntryScreenState extends State<TransactionEntryScreen> {
       _selectedToAccountId = tx.toAccountId;
       _selectedCategoryId = tx.categoryId;
     } else {
-      // Pre-fill sticky defaults
       final provider = context.read<LedgerProvider>();
       _selectedFromAccountId = provider.lastUsedAccountId;
       final categoryId = provider.lastUsedCategoryId;
@@ -91,7 +92,6 @@ class _TransactionEntryScreenState extends State<TransactionEntryScreen> {
     double balance = acc.currentBalance;
     final amount = parseAmount(_amountStr);
 
-    // If editing, reverse the old transaction first
     if (widget.transactionToEdit != null) {
       final oldTx = widget.transactionToEdit!;
       final oldType = TransactionType.values[oldTx.transactionType];
@@ -109,7 +109,6 @@ class _TransactionEntryScreenState extends State<TransactionEntryScreen> {
       }
     }
 
-    // Now apply the new transaction
     if (_type == TransactionType.expense || _type == TransactionType.transfer) {
       balance -= amount;
     } else if (_type == TransactionType.income) {
@@ -150,7 +149,7 @@ class _TransactionEntryScreenState extends State<TransactionEntryScreen> {
               'This transaction will cause the account "${acc.name}" to drop to a negative balance ($currency${newBalance.toStringAsFixed(2)}).\n\nTransaction is blocked.',
             ),
             actions: [
-              TextButton(
+              FilledButton(
                 onPressed: () => Navigator.pop(ctx),
                 child: const Text('OK'),
               ),
@@ -214,7 +213,13 @@ class _TransactionEntryScreenState extends State<TransactionEntryScreen> {
   Widget build(BuildContext context) {
     final provider = context.watch<LedgerProvider>();
     final currency = context.watch<SettingsProvider>().currency;
+    final theme = Theme.of(context);
     final isTransfer = _type == TransactionType.transfer;
+    final accentTypeColor = _type == TransactionType.income
+        ? AppTheme.incomeColor(theme.brightness)
+        : (_type == TransactionType.transfer
+              ? AppTheme.transferColor(theme.brightness)
+              : AppTheme.expenseColor(theme.brightness));
 
     return Scaffold(
       resizeToAvoidBottomInset: false,
@@ -227,13 +232,15 @@ class _TransactionEntryScreenState extends State<TransactionEntryScreen> {
         actions: widget.transactionToEdit != null
             ? [
                 IconButton(
-                  icon: const Icon(Icons.delete, color: Colors.red),
+                  icon: Icon(
+                    Icons.delete_outline_rounded,
+                    color: theme.colorScheme.error,
+                  ),
                   onPressed: () async {
                     await context.read<LedgerProvider>().deleteTransaction(
                       widget.transactionToEdit!.id,
                     );
                     if (!context.mounted) return;
-                    // ignore: use_build_context_synchronously
                     Navigator.pop(context);
                   },
                 ),
@@ -241,43 +248,69 @@ class _TransactionEntryScreenState extends State<TransactionEntryScreen> {
             : null,
       ),
       body: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 36),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Segmented Control for Type
-            Padding(
-              padding: const EdgeInsets.all(16.0),
-              child: SegmentedButton<TransactionType>(
-                segments: const [
-                  ButtonSegment(
-                    value: TransactionType.expense,
-                    label: Text('Expense'),
+            // Smooth Segmented Control for Type
+            SegmentedButton<TransactionType>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(
+                  value: TransactionType.expense,
+                  label: Text('Expense'),
+                ),
+                ButtonSegment(
+                  value: TransactionType.income,
+                  label: Text('Income'),
+                ),
+                ButtonSegment(
+                  value: TransactionType.transfer,
+                  label: Text('Transfer'),
+                ),
+              ],
+              selected: {_type},
+              onSelectionChanged: (set) => setState(() {
+                _type = set.first;
+                _selectedCategoryId = null;
+              }),
+            ),
+
+            const SizedBox(height: 18),
+
+            // Flat Amount Display Card
+            FlatCard(
+              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+              child: Column(
+                children: [
+                  FlatPill(
+                    label: _type == TransactionType.income
+                        ? 'Income'
+                        : (_type == TransactionType.transfer
+                              ? 'Transfer'
+                              : 'Expense'),
+                    color: accentTypeColor,
+                    fontSize: 11,
                   ),
-                  ButtonSegment(
-                    value: TransactionType.income,
-                    label: Text('Income'),
-                  ),
-                  ButtonSegment(
-                    value: TransactionType.transfer,
-                    label: Text('Transfer'),
+                  const SizedBox(height: 10),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '$currency$_amountStr',
+                      style: theme.textTheme.displayLarge?.copyWith(
+                        color: accentTypeColor,
+                      ),
+                    ),
                   ),
                 ],
-                selected: {_type},
-                onSelectionChanged: (set) => setState(() {
-                  _type = set.first;
-                  _selectedCategoryId = null;
-                }),
               ),
             ),
 
-            // Display Amount
-            Text(
-              '$currency$_amountStr',
-              style: Theme.of(context).textTheme.displayLarge,
-            ),
+            const SizedBox(height: 14),
 
-            // Dynamic Selectors
-            Padding(
-              padding: const EdgeInsets.all(16.0),
+            // Dynamic Selectors in a Flat Card
+            FlatCard(
+              padding: const EdgeInsets.all(14),
               child: Column(
                 children: [
                   DropdownButtonFormField<int>(
@@ -287,14 +320,27 @@ class _TransactionEntryScreenState extends State<TransactionEntryScreen> {
                         .map(
                           (a) => DropdownMenuItem(
                             value: a.id,
-                            child: Text(a.name),
+                            child: Row(
+                              children: [
+                                Container(
+                                  width: 10,
+                                  height: 10,
+                                  decoration: BoxDecoration(
+                                    color: Color(a.colorHex),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                Text(a.name),
+                              ],
+                            ),
                           ),
                         )
                         .toList(),
                     onChanged: (v) =>
                         setState(() => _selectedFromAccountId = v),
                   ),
-                  if (isTransfer) const SizedBox(height: 16),
+                  if (isTransfer) const SizedBox(height: 12),
                   if (isTransfer)
                     DropdownButtonFormField<int>(
                       initialValue: _selectedToAccountId,
@@ -303,14 +349,27 @@ class _TransactionEntryScreenState extends State<TransactionEntryScreen> {
                           .map(
                             (a) => DropdownMenuItem(
                               value: a.id,
-                              child: Text(a.name),
+                              child: Row(
+                                children: [
+                                  Container(
+                                    width: 10,
+                                    height: 10,
+                                    decoration: BoxDecoration(
+                                      color: Color(a.colorHex),
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(a.name),
+                                ],
+                              ),
                             ),
                           )
                           .toList(),
                       onChanged: (v) =>
                           setState(() => _selectedToAccountId = v),
                     ),
-                  if (!isTransfer) const SizedBox(height: 16),
+                  if (!isTransfer) const SizedBox(height: 12),
                   if (!isTransfer)
                     DropdownButtonFormField<int>(
                       key: ValueKey(_type),
@@ -336,14 +395,14 @@ class _TransactionEntryScreenState extends State<TransactionEntryScreen> {
                               child: Row(
                                 children: [
                                   Container(
-                                    width: 12,
-                                    height: 12,
+                                    width: 10,
+                                    height: 10,
                                     decoration: BoxDecoration(
                                       color: Color(c.colorHex),
                                       shape: BoxShape.circle,
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
+                                  const SizedBox(width: 10),
                                   Text(c.name),
                                 ],
                               ),
@@ -352,7 +411,7 @@ class _TransactionEntryScreenState extends State<TransactionEntryScreen> {
                           .toList(),
                       onChanged: (v) => setState(() => _selectedCategoryId = v),
                     ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 12),
                   TextFormField(
                     controller: _notesController,
                     maxLength: 50,
@@ -366,37 +425,26 @@ class _TransactionEntryScreenState extends State<TransactionEntryScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 16),
 
-            // 4x4 Custom Numpad
-            _buildNumpad(),
+            const SizedBox(height: 14),
 
-            Padding(
-              padding: const EdgeInsets.only(
-                left: 16.0,
-                right: 16.0,
-                top: 16.0,
-                bottom: 40.0,
-              ),
-              child: Center(
-                child: SizedBox(
-                  width: 160,
-                  height: 52,
-                  child: FilledButton(
-                    onPressed: _saving ? null : _saveTransaction,
-                    style: FilledButton.styleFrom(
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    ),
-                    child: const Text(
-                      'Save',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+            // 4x4 Smooth Flat Numpad
+            _buildNumpad(context),
+
+            const SizedBox(height: 18),
+
+            SizedBox(
+              height: 52,
+              child: FilledButton(
+                onPressed: _saving ? null : _saveTransaction,
+                style: FilledButton.styleFrom(
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(AppTheme.pillRadius),
                   ),
+                ),
+                child: const Text(
+                  'Save',
+                  style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
                 ),
               ),
             ),
@@ -406,7 +454,8 @@ class _TransactionEntryScreenState extends State<TransactionEntryScreen> {
     );
   }
 
-  Widget _buildNumpad() {
+  Widget _buildNumpad(BuildContext context) {
+    final theme = Theme.of(context);
     final keys = [
       '7',
       '8',
@@ -425,25 +474,43 @@ class _TransactionEntryScreenState extends State<TransactionEntryScreen> {
       '00',
       '=',
     ];
+    final operatorKeys = {'+', '-', '⌫', '='};
+
     return GridView.builder(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: keys.length,
       gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: 4,
-        childAspectRatio: 1.5,
+        childAspectRatio: 1.55,
+        crossAxisSpacing: 8,
+        mainAxisSpacing: 8,
       ),
       itemBuilder: (context, index) {
-        return Container(
-          margin: const EdgeInsets.all(4),
-          child: FilledButton.tonal(
-            style: FilledButton.styleFrom(
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(6),
-              ),
+        final keyLabel = keys[index];
+        final isOperator = operatorKeys.contains(keyLabel);
+
+        return FilledButton.tonal(
+          style: FilledButton.styleFrom(
+            backgroundColor: isOperator
+                ? theme.colorScheme.primaryContainer
+                : theme.cardColor,
+            foregroundColor: isOperator
+                ? theme.colorScheme.primary
+                : theme.colorScheme.onSurface,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppTheme.innerRadius),
             ),
-            onPressed: () => _onNumpadTap(keys[index]),
-            child: Text(keys[index], style: const TextStyle(fontSize: 24)),
+            elevation: 0,
+            padding: EdgeInsets.zero,
+          ),
+          onPressed: () => _onNumpadTap(keyLabel),
+          child: Text(
+            keyLabel,
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: isOperator ? FontWeight.w700 : FontWeight.w600,
+            ),
           ),
         );
       },

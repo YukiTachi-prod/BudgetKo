@@ -3,6 +3,8 @@ import 'package:provider/provider.dart';
 import '../models/group_wallet_models.dart';
 import '../providers/group_wallet_provider.dart';
 import '../providers/notification_provider.dart';
+import '../theme/app_theme.dart';
+import 'flat_components.dart';
 
 class NotificationDrawer extends StatelessWidget {
   const NotificationDrawer({super.key});
@@ -12,20 +14,18 @@ class NotificationDrawer extends StatelessWidget {
     final provider = context.watch<NotificationProvider>();
     final notifications = provider.notifications;
     final unreadCount = provider.unreadNotifications.length;
+    final theme = Theme.of(context);
 
     return Drawer(
       child: SafeArea(
         child: Column(
           children: [
             Padding(
-              padding: const EdgeInsets.all(16.0),
+              padding: const EdgeInsets.fromLTRB(20, 18, 12, 14),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Notifications',
-                    style: Theme.of(context).textTheme.titleLarge,
-                  ),
+                  Text('Notifications', style: theme.textTheme.titleLarge),
                   if (unreadCount > 0)
                     TextButton(
                       onPressed: () {
@@ -39,43 +39,44 @@ class NotificationDrawer extends StatelessWidget {
             const Divider(height: 1),
             Expanded(
               child: notifications.isEmpty
-                  ? const Center(child: Text('No notifications'))
-                  : ListView.builder(
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FlatIconBadge(
+                            icon: Icons.notifications_none_rounded,
+                            color: theme.colorScheme.secondary,
+                            size: 48,
+                            iconSize: 24,
+                            radius: 16,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            'No notifications',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: theme.colorScheme.secondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : ListView.separated(
+                      padding: const EdgeInsets.all(14),
                       itemCount: notifications.length,
+                      separatorBuilder: (_, _) => const SizedBox(height: 10),
                       itemBuilder: (context, index) {
                         final notification = notifications[index];
                         final isRead = notification.isRead;
-                        return ListTile(
-                          title: Text(
-                            notification.title,
-                            style: TextStyle(
-                              fontWeight: isRead
-                                  ? FontWeight.normal
-                                  : FontWeight.bold,
-                            ),
-                          ),
-                          subtitle: Text(
-                            notification.message,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          leading: Icon(
-                            Icons.notifications,
-                            color: isRead
-                                ? Colors.grey
-                                : Theme.of(context).colorScheme.primary,
-                          ),
-                          tileColor: isRead
-                              ? null
-                              : Theme.of(
+                        return FlatCard(
+                          color: isRead
+                              ? AppTheme.surfaceSubtle(
                                   context,
-                                ).colorScheme.primary.withValues(alpha: 0.1),
-                          trailing: IconButton(
-                            icon: const Icon(Icons.close, size: 16),
-                            tooltip: 'Close notification',
-                            onPressed: () {
-                              provider.closeNotification(notification.id);
-                            },
+                                ).withValues(alpha: 0.55)
+                              : theme.colorScheme.primaryContainer,
+                          radius: AppTheme.innerRadius,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
                           ),
                           onTap: () {
                             provider.markAsRead(notification.id);
@@ -102,7 +103,8 @@ class NotificationDrawer extends StatelessWidget {
                                   if (isDeleteVote)
                                     FilledButton(
                                       style: FilledButton.styleFrom(
-                                        backgroundColor: Colors.red,
+                                        backgroundColor:
+                                            theme.colorScheme.error,
                                         foregroundColor: Colors.white,
                                       ),
                                       onPressed: () async {
@@ -147,7 +149,8 @@ class NotificationDrawer extends StatelessWidget {
                                                 groupWallet.connectionError ??
                                                     'Could not record vote.',
                                               ),
-                                              backgroundColor: Colors.red,
+                                              backgroundColor:
+                                                  theme.colorScheme.error,
                                             ),
                                           );
                                         }
@@ -158,20 +161,69 @@ class NotificationDrawer extends StatelessWidget {
                               ),
                             );
                           },
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: FlatIconBadge(
+                                  icon: Icons.notifications_rounded,
+                                  color: isRead
+                                      ? theme.colorScheme.secondary
+                                      : theme.colorScheme.primary,
+                                  size: 32,
+                                  iconSize: 16,
+                                  radius: 10,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      notification.title,
+                                      style: theme.textTheme.titleSmall
+                                          ?.copyWith(
+                                            fontWeight: isRead
+                                                ? FontWeight.w500
+                                                : FontWeight.w700,
+                                          ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      notification.message,
+                                      style: theme.textTheme.bodySmall,
+                                      maxLines: 2,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.close_rounded, size: 16),
+                                tooltip: 'Close notification',
+                                visualDensity: VisualDensity.compact,
+                                onPressed: () {
+                                  provider.closeNotification(notification.id);
+                                },
+                              ),
+                            ],
+                          ),
                         );
                       },
                     ),
             ),
             if (notifications.isNotEmpty)
               Padding(
-                padding: const EdgeInsets.all(8.0),
+                padding: const EdgeInsets.all(12.0),
                 child: TextButton(
                   onPressed: () {
                     provider.clearAll();
                   },
-                  child: const Text(
+                  child: Text(
                     'Clear All',
-                    style: TextStyle(color: Colors.red),
+                    style: TextStyle(color: theme.colorScheme.error),
                   ),
                 ),
               ),

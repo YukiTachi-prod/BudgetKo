@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../providers/settings_provider.dart';
 import '../database/budget_database.dart';
+import '../theme/app_theme.dart';
 
 class BudgetAnalytics extends StatefulWidget {
   final List<Account> accounts;
@@ -426,16 +427,16 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
 
               final percent = limit > 0 ? (spent / limit).clamp(0.0, 1.0) : 0.0;
 
-              Color progressColor = Colors.green;
+              Color progressColor = AppTheme.incomeColor(theme.brightness);
               if (percent > 0.9) {
-                progressColor = Colors.red;
+                progressColor = AppTheme.expenseColor(theme.brightness);
               } else if (percent > 0.75) {
-                progressColor = Colors.orange;
+                progressColor = AppTheme.warningColor(theme.brightness);
               }
 
               return Padding(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 16.0,
+                  horizontal: 8.0,
                   vertical: 8.0,
                 ),
                 child: Column(
@@ -448,11 +449,16 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
                           '${c.name} ($periodLabel)',
                           style: TextStyle(
                             color: Color(c.colorHex),
-                            fontWeight: FontWeight.bold,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
                         Text(
                           '$currency${spent.toStringAsFixed(2)} / $currency${limit.toStringAsFixed(2)}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurface,
+                            fontWeight: FontWeight.w600,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         ),
                       ],
                     ),
@@ -460,9 +466,9 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
                     LinearProgressIndicator(
                       value: percent,
                       color: progressColor,
-                      backgroundColor: Colors.grey.shade300,
+                      backgroundColor: AppTheme.surfaceSubtle(context),
                       minHeight: 8,
-                      borderRadius: BorderRadius.circular(4),
+                      borderRadius: BorderRadius.circular(AppTheme.pillRadius),
                     ),
                     const SizedBox(height: 4),
                     Builder(
@@ -914,10 +920,10 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
                                             value: percent,
                                             color: Color(a.colorHex),
                                             backgroundColor:
-                                                Colors.grey.shade300,
+                                                AppTheme.surfaceSubtle(context),
                                             minHeight: 8,
                                             borderRadius: BorderRadius.circular(
-                                              4,
+                                              AppTheme.pillRadius,
                                             ),
                                           ),
                                         ],
@@ -1014,10 +1020,10 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
                                             value: percent,
                                             color: Color(c.colorHex),
                                             backgroundColor:
-                                                Colors.grey.shade300,
-                                            minHeight: 6,
+                                                AppTheme.surfaceSubtle(context),
+                                            minHeight: 7,
                                             borderRadius: BorderRadius.circular(
-                                              4,
+                                              AppTheme.pillRadius,
                                             ),
                                           ),
                                           const SizedBox(height: 4),
@@ -1138,19 +1144,32 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
             ],
           ),
         ),
-        const SizedBox(height: 8),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            const Icon(Icons.touch_app, size: 16, color: Colors.grey),
-            const SizedBox(width: 4),
-            Text(
-              'Tap left or right to switch views',
-              style: TextStyle(color: Colors.grey.shade600, fontSize: 12),
+        const SizedBox(height: 10),
+        Center(
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppTheme.surfaceSubtle(context),
+              borderRadius: BorderRadius.circular(AppTheme.pillRadius),
             ),
-          ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  Icons.touch_app_outlined,
+                  size: 14,
+                  color: theme.colorScheme.secondary,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Tap left or right to switch views',
+                  style: theme.textTheme.labelSmall,
+                ),
+              ],
+            ),
+          ),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 12),
       ],
     );
   }

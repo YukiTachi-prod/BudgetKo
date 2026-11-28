@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import '../utils/date_util.dart';
 import 'package:provider/provider.dart';
+import '../database/budget_database.dart';
 import '../providers/ledger_provider.dart';
 import '../providers/notification_provider.dart';
 import '../providers/settings_provider.dart';
-import '../database/budget_database.dart';
 import '../theme/app_theme.dart';
+import '../utils/date_util.dart';
 import '../utils/math_util.dart';
+import '../widgets/flat_components.dart';
 
 class LoansAndSubscriptionsTab extends StatelessWidget {
   const LoansAndSubscriptionsTab({super.key});
@@ -41,6 +42,7 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setState) {
+            final theme = Theme.of(context);
             return AlertDialog(
               title: Text(loanToEdit == null ? 'Add Loan' : 'Edit Loan'),
               content: SingleChildScrollView(
@@ -87,8 +89,8 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                           child: Row(
                             children: [
                               Container(
-                                width: 12,
-                                height: 12,
+                                width: 10,
+                                height: 10,
                                 decoration: BoxDecoration(
                                   color: Color(a.colorHex),
                                   shape: BoxShape.circle,
@@ -102,12 +104,13 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                       }).toList(),
                       onChanged: (v) => setState(() => selectedAccountId = v),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 14),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Due Date: ${DateFormat('yyyy-MM-dd').format(selectedDate)}',
+                          'Due: ${DateFormat('yyyy-MM-dd').format(selectedDate)}',
+                          style: theme.textTheme.bodyMedium,
                         ),
                         TextButton(
                           onPressed: () async {
@@ -129,6 +132,7 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 8),
                     TextField(
                       controller: notesCtrl,
                       decoration: const InputDecoration(
@@ -136,8 +140,9 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                       ),
                     ),
                     if (loanToEdit != null) ...[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 8),
                       SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
                         title: const Text('Mark as Fully Paid'),
                         value: isPaid,
                         onChanged: (val) => setState(() => isPaid = val),
@@ -153,9 +158,9 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                       provider.deleteLoan(loanToEdit.id);
                       Navigator.pop(ctx);
                     },
-                    child: const Text(
+                    child: Text(
                       'Delete',
-                      style: TextStyle(color: Colors.red),
+                      style: TextStyle(color: theme.colorScheme.error),
                     ),
                   ),
                 TextButton(
@@ -298,6 +303,7 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
       builder: (ctx) {
         return StatefulBuilder(
           builder: (context, setState) {
+            final theme = Theme.of(context);
             return AlertDialog(
               title: Text(
                 subToEdit == null ? 'Add Subscription' : 'Edit Subscription',
@@ -324,10 +330,7 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        const Text(
-                          'Every',
-                          style: TextStyle(fontWeight: FontWeight.w500),
-                        ),
+                        Text('Every', style: theme.textTheme.labelLarge),
                         const SizedBox(width: 8),
                         SizedBox(
                           width: 68,
@@ -371,8 +374,8 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                           child: Row(
                             children: [
                               Container(
-                                width: 12,
-                                height: 12,
+                                width: 10,
+                                height: 10,
                                 decoration: BoxDecoration(
                                   color: Color(a.colorHex),
                                   shape: BoxShape.circle,
@@ -393,12 +396,13 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                       onChanged: (value) =>
                           setState(() => isRecurringPayment = value),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 8),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Renewal Date: ${DateFormat('yyyy-MM-dd').format(selectedDate)}',
+                          'Renewal: ${DateFormat('yyyy-MM-dd').format(selectedDate)}',
+                          style: theme.textTheme.bodyMedium,
                         ),
                         TextButton(
                           onPressed: () async {
@@ -420,6 +424,7 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 8),
                     TextField(
                       controller: notesCtrl,
                       decoration: const InputDecoration(
@@ -427,8 +432,9 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                       ),
                     ),
                     if (subToEdit != null) ...[
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 8),
                       SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
                         title: const Text('Paid'),
                         value: !isActive,
                         onChanged: (val) => setState(() => isActive = !val),
@@ -444,9 +450,9 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                       provider.deleteSubscription(subToEdit.id);
                       Navigator.pop(ctx);
                     },
-                    child: const Text(
+                    child: Text(
                       'Delete',
-                      style: TextStyle(color: Colors.red),
+                      style: TextStyle(color: theme.colorScheme.error),
                     ),
                   ),
                 TextButton(
@@ -514,125 +520,132 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
     String currency,
     bool isOutgoing,
   ) {
+    final theme = Theme.of(context);
+    final incomeColor = AppTheme.incomeColor(theme.brightness);
+    final expenseColor = AppTheme.expenseColor(theme.brightness);
+
     if (loansList.isEmpty) {
-      return const Padding(
-        padding: EdgeInsets.symmetric(vertical: 16.0),
-        child: Text('No active loans here. Add one above!'),
+      return FlatCard(
+        padding: const EdgeInsets.all(20),
+        child: Text(
+          'No active loans here. Add one above!',
+          style: theme.textTheme.bodyMedium?.copyWith(
+            color: theme.colorScheme.secondary,
+          ),
+          textAlign: TextAlign.center,
+        ),
       );
     }
-    return ListView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: loansList.length,
-      itemBuilder: (context, index) {
-        final theme = Theme.of(context);
-        final loan = loansList[index];
 
-        return Padding(
-          padding: const EdgeInsets.symmetric(vertical: 4),
-          child: ListTile(
-            onTap: () => _showLoanDialog(context, loanToEdit: loan),
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(6),
-              side: BorderSide(color: theme.dividerColor, width: 1.0),
-            ),
-            tileColor: theme.cardColor,
-            leading: CircleAvatar(
-              backgroundColor: loan.isPaid
-                  ? Colors.green.withValues(alpha: 0.2)
-                  : Colors.red.withValues(alpha: 0.2),
-              child: Icon(
-                loan.isPaid
-                    ? Icons.check
+    return Column(
+      children: loansList.map((loan) {
+        final badgeColor = loan.isPaid
+            ? incomeColor
+            : (isOutgoing ? incomeColor : expenseColor);
+
+        return FlatCard(
+          margin: const EdgeInsets.only(bottom: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          onTap: () => _showLoanDialog(context, loanToEdit: loan),
+          child: Row(
+            children: [
+              FlatIconBadge(
+                icon: loan.isPaid
+                    ? Icons.check_rounded
                     : (isOutgoing
-                          ? Icons.keyboard_arrow_down_rounded
-                          : Icons.keyboard_arrow_up_rounded),
-                color: loan.isPaid ? Colors.green : Colors.red,
+                          ? Icons.arrow_downward_rounded
+                          : Icons.arrow_upward_rounded),
+                color: badgeColor,
               ),
-            ),
-            title: Text(
-              loan.creditorName,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                decoration: loan.isPaid ? TextDecoration.lineThrough : null,
-              ),
-            ),
-            subtitle: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const SizedBox(height: 4),
-                Text(
-                  'Due Date: ${DateFormat('yyyy-MM-dd').format(loan.dueDate)}',
-                ),
-                if (loan.notes != null && loan.notes!.isNotEmpty)
-                  Text(
-                    'Notes: ${loan.notes}',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontStyle: FontStyle.italic,
-                    ),
-                  ),
-              ],
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!loan.isPaid) ...[
-                  SizedBox(
-                    height: 32,
-                    child: FilledButton.tonal(
-                      style: FilledButton.styleFrom(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                      ),
-                      onPressed: () {
-                        provider.updateLoan(
-                          loanId: loan.id,
-                          creditorName: loan.creditorName,
-                          amount: loan.amount,
-                          remainingAmount: loan.remainingAmount,
-                          dueDate: loan.dueDate,
-                          isPaid: true,
-                          accountId: loan.accountId,
-                          isOutgoing: loan.isOutgoing,
-                          notes: loan.notes,
-                        );
-                      },
-                      child: const Text('Paid', style: TextStyle(fontSize: 12)),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                ],
-                Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.end,
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      '$currency${loan.remainingAmount.toStringAsFixed(2)}',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: loan.isPaid
-                            ? Colors.grey
-                            : (isOutgoing
-                                  ? Colors.green.shade700
-                                  : Colors.red.shade700),
-                        fontSize: 24,
+                      loan.creditorName,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        decoration: loan.isPaid
+                            ? TextDecoration.lineThrough
+                            : null,
+                        color: loan.isPaid ? theme.colorScheme.secondary : null,
                       ),
                     ),
-                    if (loan.isPaid)
+                    const SizedBox(height: 3),
+                    Text(
+                      'Due: ${DateFormat('yyyy-MM-dd').format(loan.dueDate)}',
+                      style: theme.textTheme.bodySmall,
+                    ),
+                    if (loan.notes != null && loan.notes!.isNotEmpty) ...[
+                      const SizedBox(height: 2),
                       Text(
-                        'of $currency${loan.amount.toStringAsFixed(2)}',
-                        style: const TextStyle(
-                          fontSize: 14,
-                          color: Colors.grey,
+                        loan.notes!,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          fontStyle: FontStyle.italic,
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
+                    ],
                   ],
                 ),
+              ),
+              if (!loan.isPaid) ...[
+                const SizedBox(width: 8),
+                SizedBox(
+                  height: 32,
+                  child: FilledButton.tonal(
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      minimumSize: const Size(0, 32),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(
+                          AppTheme.pillRadius,
+                        ),
+                      ),
+                    ),
+                    onPressed: () {
+                      provider.updateLoan(
+                        loanId: loan.id,
+                        creditorName: loan.creditorName,
+                        amount: loan.amount,
+                        remainingAmount: loan.remainingAmount,
+                        dueDate: loan.dueDate,
+                        isPaid: true,
+                        accountId: loan.accountId,
+                        isOutgoing: loan.isOutgoing,
+                        notes: loan.notes,
+                      );
+                    },
+                    child: const Text('Paid', style: TextStyle(fontSize: 12)),
+                  ),
+                ),
               ],
-            ),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    '$currency${NumberFormat('#,##0.00').format(loan.remainingAmount)}',
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: loan.isPaid
+                          ? theme.colorScheme.secondary
+                          : (isOutgoing ? incomeColor : expenseColor),
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  if (loan.isPaid)
+                    Text(
+                      'of $currency${loan.amount.toStringAsFixed(2)}',
+                      style: theme.textTheme.labelSmall,
+                    ),
+                ],
+              ),
+            ],
           ),
         );
-      },
+      }).toList(),
     );
   }
 
@@ -641,24 +654,25 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
     final provider = context.watch<LedgerProvider>();
     final currency = context.watch<SettingsProvider>().currency;
     final theme = Theme.of(context);
+    final incomeColor = AppTheme.incomeColor(theme.brightness);
+    final transferColor = AppTheme.transferColor(theme.brightness);
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16.0),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // Incoming Loans Header
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Incoming Loans', style: theme.textTheme.titleLarge),
-              IconButton(
-                icon: const Icon(Icons.add_circle_outline, color: Colors.blue),
-                onPressed: () => _showLoanDialog(context, isOutgoing: false),
+          FlatSectionHeader(
+            title: 'Incoming Loans',
+            trailing: IconButton(
+              icon: Icon(Icons.add_rounded, color: theme.colorScheme.primary),
+              style: IconButton.styleFrom(
+                backgroundColor: theme.colorScheme.primaryContainer,
               ),
-            ],
+              onPressed: () => _showLoanDialog(context, isOutgoing: false),
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           _buildLoansList(
             context,
             provider.loans.where((l) => !l.isOutgoing).toList(),
@@ -666,20 +680,19 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
             currency,
             false,
           ),
-          const SizedBox(height: 32),
+          const SizedBox(height: 24),
 
-          // Outgoing Loans Header
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Outgoing Loans', style: theme.textTheme.titleLarge),
-              IconButton(
-                icon: const Icon(Icons.add_circle_outline, color: Colors.blue),
-                onPressed: () => _showLoanDialog(context, isOutgoing: true),
+          FlatSectionHeader(
+            title: 'Outgoing Loans',
+            trailing: IconButton(
+              icon: Icon(Icons.add_rounded, color: theme.colorScheme.primary),
+              style: IconButton.styleFrom(
+                backgroundColor: theme.colorScheme.primaryContainer,
               ),
-            ],
+              onPressed: () => _showLoanDialog(context, isOutgoing: true),
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           _buildLoansList(
             context,
             provider.loans.where((l) => l.isOutgoing).toList(),
@@ -688,173 +701,165 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
             true,
           ),
 
-          const SizedBox(height: 32),
+          const SizedBox(height: 24),
 
-          // Subscriptions Header
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text('Subscriptions & Bills', style: theme.textTheme.titleLarge),
-              IconButton(
-                icon: const Icon(Icons.add_circle_outline, color: Colors.blue),
-                onPressed: () => _showSubscriptionDialog(context),
+          FlatSectionHeader(
+            title: 'Subscriptions & Bills',
+            trailing: IconButton(
+              icon: Icon(Icons.add_rounded, color: theme.colorScheme.primary),
+              style: IconButton.styleFrom(
+                backgroundColor: theme.colorScheme.primaryContainer,
               ),
-            ],
+              onPressed: () => _showSubscriptionDialog(context),
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           if (provider.subscriptions.isEmpty)
-            const Padding(
-              padding: EdgeInsets.symmetric(vertical: 16.0),
-              child: Text('No active subscriptions. Add one above!'),
+            FlatCard(
+              padding: const EdgeInsets.all(20),
+              child: Text(
+                'No active subscriptions. Add one above!',
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.secondary,
+                ),
+                textAlign: TextAlign.center,
+              ),
             )
           else
-            ListView.builder(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: provider.subscriptions.length,
-              itemBuilder: (context, index) {
-                final sub = provider.subscriptions[index];
+            Column(
+              children: provider.subscriptions.map((sub) {
                 final acc = provider.accounts.firstWhere(
                   (a) => a.id == sub.accountId,
-                  orElse: () => provider.accounts.first, // fallback
+                  orElse: () => provider.accounts.first,
                 );
                 final accColor = Color(acc.colorHex);
-
                 final isPaid = !sub.isActive;
                 final isDueNow =
                     sub.isActive && calendarDaysUntil(sub.nextBillingDate) <= 0;
 
-                return Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 4),
-                  child: ListTile(
-                    onTap: () {
-                      if (isDueNow) {
-                        _showMarkSubscriptionPaidDialog(context, sub, currency);
-                      } else {
-                        _showSubscriptionDialog(context, sub);
-                      }
-                    },
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(6),
-                      side: BorderSide(color: theme.dividerColor, width: 1.0),
-                    ),
-                    tileColor: theme.cardColor,
-                    leading: CircleAvatar(
-                      backgroundColor: isPaid
-                          ? Colors.green.withValues(alpha: 0.2)
-                          : Colors.blue.withValues(alpha: 0.2),
-                      child: Icon(
-                        isPaid ? Icons.check : Icons.autorenew,
-                        color: isPaid ? Colors.green : Colors.blue,
+                return FlatCard(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 14,
+                  ),
+                  onTap: () {
+                    if (isDueNow) {
+                      _showMarkSubscriptionPaidDialog(context, sub, currency);
+                    } else {
+                      _showSubscriptionDialog(context, sub);
+                    }
+                  },
+                  child: Row(
+                    children: [
+                      FlatIconBadge(
+                        icon: isPaid
+                            ? Icons.check_rounded
+                            : Icons.autorenew_rounded,
+                        color: isPaid ? incomeColor : transferColor,
                       ),
-                    ),
-                    title: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            sub.name,
-                            style: TextStyle(
-                              fontWeight: FontWeight.bold,
-                              color: isPaid ? Colors.grey : null,
-                              decoration: isPaid
-                                  ? TextDecoration.lineThrough
-                                  : null,
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [
+                                Text(
+                                  sub.name,
+                                  style: theme.textTheme.titleSmall?.copyWith(
+                                    color: isPaid
+                                        ? theme.colorScheme.secondary
+                                        : null,
+                                    decoration: isPaid
+                                        ? TextDecoration.lineThrough
+                                        : null,
+                                  ),
+                                ),
+                                if (isPaid)
+                                  FlatPill(
+                                    label: 'Paid',
+                                    color: incomeColor,
+                                    fontSize: 10,
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2,
+                                    ),
+                                  ),
+                                FlatPill(
+                                  label: acc.name,
+                                  color: accColor,
+                                  fontSize: 10,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 7,
+                                    vertical: 2,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ),
-                        if (isPaid) ...[
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
+                            const SizedBox(height: 4),
+                            Text(
+                              'Next Bill: ${DateFormat('yyyy-MM-dd').format(sub.nextBillingDate)}',
+                              style: theme.textTheme.bodySmall,
                             ),
-                            decoration: AppTheme.squircleDecoration(
-                              color: Colors.green.withValues(alpha: 0.15),
-                            ),
-                            child: Text(
-                              'Paid',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.green.shade700,
+                            Text(
+                              isPaid
+                                  ? 'Paid'
+                                  : subscriptionDueStatus(sub.nextBillingDate),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: isPaid
+                                    ? incomeColor
+                                    : (isDueNow
+                                          ? theme.colorScheme.error
+                                          : theme.colorScheme.secondary),
+                                fontWeight: isPaid || isDueNow
+                                    ? FontWeight.w600
+                                    : null,
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 6),
-                        ],
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 6,
-                            vertical: 2,
-                          ),
-                          decoration: AppTheme.squircleDecoration(
-                            color: accColor.withValues(alpha: 0.15),
-                          ),
-                          child: Text(
-                            acc.name,
-                            style: TextStyle(
-                              fontSize: 10,
-                              fontWeight: FontWeight.bold,
-                              color: accColor,
-                            ),
-                          ),
+                            if (sub.notes != null && sub.notes!.isNotEmpty) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                sub.notes!,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  fontStyle: FontStyle.italic,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
+                          ],
                         ),
-                      ],
-                    ),
-                    subtitle: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const SizedBox(height: 4),
-                        Text(
-                          'Next Bill: ${DateFormat('yyyy-MM-dd').format(sub.nextBillingDate)}',
-                        ),
-                        Text(
-                          isPaid
-                              ? 'Paid'
-                              : subscriptionDueStatus(sub.nextBillingDate),
-                          style: TextStyle(
-                            color: isPaid
-                                ? Colors.green.shade700
-                                : (isDueNow ? theme.colorScheme.error : null),
-                            fontWeight: isPaid || isDueNow
-                                ? FontWeight.w600
-                                : null,
-                          ),
-                        ),
-                        if (sub.notes != null && sub.notes!.isNotEmpty)
+                      ),
+                      const SizedBox(width: 10),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
                           Text(
-                            'Notes: ${sub.notes}',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontStyle: FontStyle.italic,
+                            '$currency${NumberFormat('#,##0.00').format(sub.cost)}',
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: isPaid
+                                  ? theme.colorScheme.secondary
+                                  : transferColor,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
                             ),
                           ),
-                      ],
-                    ),
-                    trailing: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Text(
-                          '$currency${sub.cost.toStringAsFixed(2)}',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: isPaid ? Colors.grey : Colors.blue.shade700,
-                            fontSize: 16,
+                          Text(
+                            shortBillingCycleLabel(sub.billingCycle),
+                            style: theme.textTheme.labelSmall,
                           ),
-                        ),
-                        Text(
-                          shortBillingCycleLabel(sub.billingCycle),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Colors.grey,
-                          ),
-                        ),
-                      ],
-                    ),
+                        ],
+                      ),
+                    ],
                   ),
                 );
-              },
+              }).toList(),
             ),
         ],
       ),

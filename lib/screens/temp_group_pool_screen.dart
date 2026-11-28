@@ -638,7 +638,6 @@ class _TempGroupPoolScreenState extends State<TempGroupPoolScreen>
           decoration: BoxDecoration(
             color: theme.cardColor,
             borderRadius: BorderRadius.circular(AppTheme.radius),
-            border: Border.all(color: theme.dividerColor, width: 1.0),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -727,7 +726,6 @@ class _TempGroupPoolScreenState extends State<TempGroupPoolScreen>
             decoration: BoxDecoration(
               color: theme.cardColor,
               borderRadius: BorderRadius.circular(AppTheme.radius),
-              border: Border.all(color: theme.dividerColor, width: 1.0),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -907,7 +905,6 @@ class _TempGroupPoolScreenState extends State<TempGroupPoolScreen>
               decoration: BoxDecoration(
                 color: theme.cardColor,
                 borderRadius: BorderRadius.circular(AppTheme.radius),
-                border: Border.all(color: theme.dividerColor),
               ),
               child: Center(
                 child: Text(
@@ -954,7 +951,6 @@ class _TempGroupPoolScreenState extends State<TempGroupPoolScreen>
                       decoration: BoxDecoration(
                         color: theme.cardColor,
                         borderRadius: BorderRadius.circular(AppTheme.radius),
-                        border: Border.all(color: theme.dividerColor),
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1130,7 +1126,6 @@ class _TempGroupPoolScreenState extends State<TempGroupPoolScreen>
             decoration: BoxDecoration(
               color: theme.cardColor,
               borderRadius: BorderRadius.circular(AppTheme.radius),
-              border: Border.all(color: theme.dividerColor, width: 1.0),
             ),
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1181,7 +1176,6 @@ class _TempGroupPoolScreenState extends State<TempGroupPoolScreen>
               decoration: BoxDecoration(
                 color: theme.cardColor,
                 borderRadius: BorderRadius.circular(AppTheme.radius),
-                border: Border.all(color: theme.dividerColor),
               ),
               child: Center(
                 child: Text(
@@ -1207,7 +1201,6 @@ class _TempGroupPoolScreenState extends State<TempGroupPoolScreen>
                     decoration: BoxDecoration(
                       color: theme.cardColor,
                       borderRadius: BorderRadius.circular(AppTheme.radius),
-                      border: Border.all(color: theme.dividerColor),
                     ),
                     child: Row(
                       children: [
@@ -1369,7 +1362,6 @@ class _MoneyPoolCircle extends StatelessWidget {
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: theme.cardColor,
-            border: Border.all(color: theme.dividerColor, width: 1.0),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           child: Column(
@@ -1498,7 +1490,6 @@ class _SummaryMetricCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: theme.cardColor,
         borderRadius: BorderRadius.circular(AppTheme.radius),
-        border: Border.all(color: theme.dividerColor),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

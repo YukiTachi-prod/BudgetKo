@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import '../database/budget_database.dart';
 import '../providers/ledger_provider.dart';
 import '../providers/settings_provider.dart';
-import '../database/budget_database.dart';
-import '../widgets/budget_analytics.dart';
+import '../theme/app_theme.dart';
 import '../utils/date_util.dart';
+import '../widgets/budget_analytics.dart';
+import '../widgets/flat_components.dart';
 
 class BudgetAnalyticsTab extends StatefulWidget {
   const BudgetAnalyticsTab({super.key});
@@ -53,6 +55,10 @@ class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
     final provider = context.watch<LedgerProvider>();
     final settings = context.watch<SettingsProvider>();
     final currency = settings.currency;
+    final theme = Theme.of(context);
+    final incomeColor = AppTheme.incomeColor(theme.brightness);
+    final expenseColor = AppTheme.expenseColor(theme.brightness);
+    final transferColor = AppTheme.transferColor(theme.brightness);
 
     final filteredTransactions = provider.recentTransactions
         .where((tx) => _isWithinFilter(tx.date))
@@ -104,220 +110,282 @@ class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
     }
 
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(16.0),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Analytics Filter',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              Row(
-                children: [
-                  PopupMenuButton<String>(
-                    icon: const Icon(Icons.visibility),
-                    tooltip: 'Hide/Show Sections',
-                    itemBuilder: (context) => [
-                      CheckedPopupMenuItem(
-                        checked: _showCharts,
-                        value: 'charts',
-                        child: const Text('Charts & Budgets'),
-                      ),
-                      CheckedPopupMenuItem(
-                        checked: _showLoans,
-                        value: 'loans',
-                        child: const Text('Loans Summary'),
-                      ),
-                      CheckedPopupMenuItem(
-                        checked: _showSubscriptions,
-                        value: 'subscriptions',
-                        child: const Text('Subscriptions'),
-                      ),
-                    ],
-                    onSelected: (value) {
-                      setState(() {
-                        if (value == 'charts') {
-                          _showCharts = !_showCharts;
-                        }
-                        if (value == 'loans') {
-                          _showLoans = !_showLoans;
-                        }
-                        if (value == 'subscriptions') {
-                          _showSubscriptions = !_showSubscriptions;
-                        }
-                      });
-                    },
+          FlatSectionHeader(
+            title: 'Analytics Filter',
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                PopupMenuButton<String>(
+                  icon: Icon(
+                    Icons.tune_rounded,
+                    size: 20,
+                    color: theme.colorScheme.secondary,
                   ),
-                  DropdownButton<String>(
-                    value: _dateFilter,
-                    items: ['Today', 'This Week', 'This Month', 'This Year']
-                        .map((f) => DropdownMenuItem(value: f, child: Text(f)))
-                        .toList(),
-                    onChanged: (val) {
-                      if (val != null) {
-                        setState(() => _dateFilter = val);
+                  tooltip: 'Hide/Show Sections',
+                  itemBuilder: (context) => [
+                    CheckedPopupMenuItem(
+                      checked: _showCharts,
+                      value: 'charts',
+                      child: const Text('Charts & Budgets'),
+                    ),
+                    CheckedPopupMenuItem(
+                      checked: _showLoans,
+                      value: 'loans',
+                      child: const Text('Loans Summary'),
+                    ),
+                    CheckedPopupMenuItem(
+                      checked: _showSubscriptions,
+                      value: 'subscriptions',
+                      child: const Text('Subscriptions'),
+                    ),
+                  ],
+                  onSelected: (value) {
+                    setState(() {
+                      if (value == 'charts') {
+                        _showCharts = !_showCharts;
                       }
-                    },
-                  ),
-                ],
-              ),
-            ],
+                      if (value == 'loans') {
+                        _showLoans = !_showLoans;
+                      }
+                      if (value == 'subscriptions') {
+                        _showSubscriptions = !_showSubscriptions;
+                      }
+                    });
+                  },
+                ),
+                const SizedBox(width: 4),
+                FlatDropdownPill<String>(
+                  value: _dateFilter,
+                  items: ['Today', 'This Week', 'This Month', 'This Year']
+                      .map((f) => DropdownMenuItem(value: f, child: Text(f)))
+                      .toList(),
+                  onChanged: (val) {
+                    if (val != null) {
+                      setState(() => _dateFilter = val);
+                    }
+                  },
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 16),
           if (_showCharts) ...[
             if (provider.categories.isNotEmpty)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: BudgetAnalytics(
-                    accounts: provider.accounts,
-                    categories: provider.categories,
-                    categoryExpenses: categoryExpenses,
-                    recentTransactions: filteredTransactions,
-                    allTransactions: provider.allTransactions,
-                    dateFilter: _dateFilter,
-                  ),
+              FlatCard(
+                padding: const EdgeInsets.all(16.0),
+                child: BudgetAnalytics(
+                  accounts: provider.accounts,
+                  categories: provider.categories,
+                  categoryExpenses: categoryExpenses,
+                  recentTransactions: filteredTransactions,
+                  allTransactions: provider.allTransactions,
+                  dateFilter: _dateFilter,
                 ),
               )
             else
-              const Text('No categories available yet.'),
+              FlatCard(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'No categories available yet.',
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.secondary,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ),
             const SizedBox(height: 24),
           ],
           if (_showLoans || _showSubscriptions) ...[
-            Text(
-              'Loans & Subscriptions Analytics',
-              style: Theme.of(context).textTheme.titleLarge,
-            ),
+            const FlatSectionHeader(title: 'Loans & Subscriptions Analytics'),
             const SizedBox(height: 12),
             if (_showLoans)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.money_off, color: Colors.red),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Loans Summary',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Active Debts: $activeLoansCount',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Total borrowed: $currency${totalBorrowed.toStringAsFixed(2)}',
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Total remaining: $currency${totalRemaining.toStringAsFixed(2)}',
-                        style: TextStyle(
-                          color: Colors.red.shade700,
-                          fontWeight: FontWeight.w600,
+              FlatCard(
+                padding: const EdgeInsets.all(18.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        FlatIconBadge(
+                          icon: Icons.money_off_rounded,
+                          color: expenseColor,
+                          size: 36,
+                          iconSize: 18,
+                          radius: 11,
                         ),
-                      ),
-                      const SizedBox(height: 12),
-                      const Text(
-                        'Paid Off Progress:',
-                        style: TextStyle(fontSize: 12, color: Colors.grey),
-                      ),
-                      const SizedBox(height: 6),
-                      LinearProgressIndicator(
-                        value: debtProgress,
-                        color: Colors.green,
-                        backgroundColor: Colors.grey.shade300,
-                        minHeight: 6,
-                      ),
-                      const SizedBox(height: 4),
-                      Align(
-                        alignment: Alignment.bottomRight,
-                        child: Text(
+                        const SizedBox(width: 12),
+                        Text(
+                          'Loans Summary',
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Active Debts', style: theme.textTheme.bodySmall),
+                        Text(
+                          '$activeLoansCount',
+                          style: theme.textTheme.titleSmall,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Total borrowed',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        Text(
+                          '$currency${totalBorrowed.toStringAsFixed(2)}',
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Total remaining',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        Text(
+                          '$currency${totalRemaining.toStringAsFixed(2)}',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: expenseColor,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Paid Off Progress',
+                          style: theme.textTheme.labelSmall,
+                        ),
+                        Text(
                           '${(debtProgress * 100).toStringAsFixed(0)}% paid',
-                          style: const TextStyle(
-                            fontSize: 10,
-                            color: Colors.grey,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: incomeColor,
+                            fontWeight: FontWeight.w600,
                           ),
                         ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(AppTheme.pillRadius),
+                      child: LinearProgressIndicator(
+                        value: debtProgress,
+                        color: incomeColor,
+                        backgroundColor: AppTheme.surfaceSubtle(context),
+                        minHeight: 8,
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             if (_showLoans && _showSubscriptions) const SizedBox(height: 12),
             if (_showSubscriptions)
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(16.0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          const Icon(Icons.autorenew, color: Colors.blue),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Subscriptions',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'Active: $activeSubsCount',
-                        style: const TextStyle(fontWeight: FontWeight.bold),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Est. Monthly Cost: $currency${monthlyCostSum.toStringAsFixed(2)}',
-                      ),
-                      const SizedBox(height: 12),
-                      if (nextSub != null) ...[
-                        const Text(
-                          'Next Bill:',
-                          style: TextStyle(fontSize: 12, color: Colors.grey),
+              FlatCard(
+                padding: const EdgeInsets.all(18.0),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        FlatIconBadge(
+                          icon: Icons.autorenew_rounded,
+                          color: transferColor,
+                          size: 36,
+                          iconSize: 18,
+                          radius: 11,
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(width: 12),
                         Text(
-                          '${nextSub.name} ($currency${nextSub.cost.toStringAsFixed(2)})',
-                        ),
-                        Text(
-                          'Due: ${nextSub.nextBillingDate.toString().split(' ')[0]}',
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Colors.grey,
-                          ),
-                        ),
-                        Text(
-                          subscriptionDueStatus(
-                            nextSub.nextBillingDate,
-                            today: today,
-                          ),
-                          style: const TextStyle(
-                            fontSize: 11,
-                            color: Colors.grey,
-                          ),
-                        ),
-                      ] else ...[
-                        const Text(
-                          'No upcoming bills.',
-                          style: TextStyle(fontSize: 12, color: Colors.grey),
+                          'Subscriptions',
+                          style: theme.textTheme.titleMedium,
                         ),
                       ],
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 16),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text('Active', style: theme.textTheme.bodySmall),
+                        Text(
+                          '$activeSubsCount',
+                          style: theme.textTheme.titleSmall,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Est. Monthly Cost',
+                          style: theme.textTheme.bodySmall,
+                        ),
+                        Text(
+                          '$currency${monthlyCostSum.toStringAsFixed(2)}',
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceSubtle(context),
+                        borderRadius: BorderRadius.circular(
+                          AppTheme.innerRadius,
+                        ),
+                      ),
+                      child: nextSub != null
+                          ? Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Next Bill',
+                                  style: theme.textTheme.labelSmall,
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${nextSub.name} ($currency${nextSub.cost.toStringAsFixed(2)})',
+                                  style: theme.textTheme.titleSmall,
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Due: ${nextSub.nextBillingDate.toString().split(' ')[0]} • ${subscriptionDueStatus(nextSub.nextBillingDate, today: today)}',
+                                  style: theme.textTheme.bodySmall,
+                                ),
+                              ],
+                            )
+                          : Text(
+                              'No upcoming bills.',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                    ),
+                  ],
                 ),
               ),
-            const SizedBox(height: 16),
           ],
         ],
       ),
