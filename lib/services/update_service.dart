@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/services.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shorebird_code_push/shorebird_code_push.dart' as shorebird;
 
@@ -50,10 +51,14 @@ class UpdateHttpResponse {
 
 typedef UpdateHttpFetcher = Future<UpdateHttpResponse> Function(Uri uri);
 typedef CurrentVersionReader = Future<String> Function();
+typedef AppRestarter = Future<void> Function();
 
 class UpdateService {
   static const String repoOwner = 'YukiTachi-prod';
   static const String repoName = 'TASKo';
+  static const MethodChannel _restartChannel = MethodChannel(
+    'com.example.tasker/app_restart',
+  );
 
   static Uri get latestReleaseUri => Uri.https(
     'api.github.com',
@@ -63,14 +68,30 @@ class UpdateService {
   final UpdateHttpFetcher _httpFetcher;
   final CurrentVersionReader _versionReader;
   final shorebird.ShorebirdUpdater _shorebirdUpdater;
+  final AppRestarter _appRestarter;
 
   UpdateService({
     UpdateHttpFetcher? httpFetcher,
     CurrentVersionReader? versionReader,
     shorebird.ShorebirdUpdater? shorebirdUpdater,
+    AppRestarter? appRestarter,
   }) : _httpFetcher = httpFetcher ?? _defaultHttpFetch,
        _versionReader = versionReader ?? _defaultReadVersion,
-       _shorebirdUpdater = shorebirdUpdater ?? shorebird.ShorebirdUpdater();
+       _shorebirdUpdater = shorebirdUpdater ?? shorebird.ShorebirdUpdater(),
+       _appRestarter = appRestarter ?? _defaultRestartApp;
+
+  static Future<void> _defaultRestartApp() async {
+    try {
+      await _restartChannel.invokeMethod<void>('restartApp');
+    } on MissingPluginException {
+      await SystemNavigator.pop();
+    } catch (_) {
+      await SystemNavigator.pop();
+    }
+  }
+
+  /// Restarts the app process so a downloaded Shorebird patch takes effect.
+  Future<void> restartApp() => _appRestarter();
 
   static Future<String> _defaultReadVersion() async {
     final info = await PackageInfo.fromPlatform();

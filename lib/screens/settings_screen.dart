@@ -12,6 +12,7 @@ import '../services/export_service.dart';
 import '../services/update_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/flat_components.dart';
+import '../widgets/patch_update_dialog.dart';
 
 class SettingsScreen extends StatefulWidget {
   final UpdateService? updateService;
@@ -65,15 +66,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
     switch (result.status) {
       case UpdateStatus.patchAvailable:
-        _showPatchAvailableDialog(result);
-        break;
       case UpdateStatus.restartRequired:
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Update patch downloaded! Restart BudgetKo to apply it.',
-            ),
-          ),
+        showPatchUpdateDialog(
+          context: context,
+          updateService: _updateService,
+          initialResult: result,
         );
         break;
       case UpdateStatus.updateAvailable:
@@ -102,85 +99,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         );
         break;
     }
-  }
-
-  void _showPatchAvailableDialog(UpdateCheckResult result) {
-    bool isDownloading = false;
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: const Text('Quick Patch Available'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'A lightweight diff patch is available via Shorebird — no full APK download required.',
-                  ),
-                  if (isDownloading) ...[
-                    const SizedBox(height: 16),
-                    const Row(
-                      children: [
-                        SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                        SizedBox(width: 12),
-                        Text('Downloading patch...'),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-              actions: [
-                TextButton(
-                  onPressed: isDownloading ? null : () => Navigator.pop(ctx),
-                  child: const Text('Later'),
-                ),
-                FilledButton.icon(
-                  onPressed: isDownloading
-                      ? null
-                      : () async {
-                          setDialogState(() => isDownloading = true);
-                          final downloadResult = await _updateService
-                              .downloadPatch();
-                          if (!ctx.mounted) return;
-                          Navigator.pop(ctx);
-                          if (!mounted) return;
-                          if (downloadResult.status ==
-                              UpdateStatus.restartRequired) {
-                            ScaffoldMessenger.of(this.context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Patch downloaded! Restart BudgetKo to apply.',
-                                ),
-                              ),
-                            );
-                          } else {
-                            ScaffoldMessenger.of(this.context).showSnackBar(
-                              SnackBar(
-                                content: Text(
-                                  downloadResult.errorMessage ??
-                                      'Could not download patch.',
-                                ),
-                              ),
-                            );
-                          }
-                        },
-                  icon: const Icon(Icons.bolt_rounded, size: 18),
-                  label: const Text('Download Patch'),
-                ),
-              ],
-            );
-          },
-        );
-      },
-    );
   }
 
   Future<void> _openExternalUrl(String url) async {

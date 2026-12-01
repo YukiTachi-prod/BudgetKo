@@ -8,6 +8,7 @@ import 'package:tasker/providers/notification_provider.dart';
 import 'package:tasker/providers/settings_provider.dart';
 import 'package:tasker/screens/settings_screen.dart';
 import 'package:tasker/services/update_service.dart';
+import 'package:tasker/widgets/patch_update_dialog.dart';
 
 class _FakeShorebirdUpdater implements shorebird.ShorebirdUpdater {
   @override
@@ -237,10 +238,11 @@ void main() {
     });
 
     testWidgets(
-      'detects Shorebird diff patch and downloads it from Quick Patch dialog',
+      'detects Shorebird diff patch, downloads it, and offers Restart Now',
       (tester) async {
         final settings = SettingsProvider();
         await settings.preload();
+        var restarted = false;
 
         final fakeShorebird = _FakeShorebirdUpdater(
           isAvailable: true,
@@ -251,6 +253,9 @@ void main() {
         final service = UpdateService(
           versionReader: () async => '1.1.1+3',
           shorebirdUpdater: fakeShorebird,
+          appRestarter: () async {
+            restarted = true;
+          },
           httpFetcher: (_) async =>
               const UpdateHttpResponse(statusCode: 404, body: '{}'),
         );
@@ -274,12 +279,17 @@ void main() {
         await tester.tap(scanBtn);
         await tester.pumpAndSettle();
 
-        expect(find.text('Quick Patch Available'), findsOneWidget);
+        expect(find.text('Patch Update Available'), findsOneWidget);
         await tester.tap(find.text('Download Patch'));
         await tester.pumpAndSettle();
 
         expect(fakeShorebird.updateCalled, isTrue);
-        expect(find.textContaining('Patch downloaded!'), findsOneWidget);
+        expect(find.text('Update Ready'), findsOneWidget);
+        expect(find.text('Restart Now'), findsOneWidget);
+
+        await tester.tap(find.text('Restart Now'));
+        await tester.pumpAndSettle();
+        expect(restarted, isTrue);
       },
     );
   });
@@ -346,6 +356,55 @@ void main() {
       await notifications.checkForPatchUpdate(updateService: service);
 
       expect(notifications.notifications, isEmpty);
+    });
+  });
+
+  group('Patch update popup dialog tests', () {
+    testWidgets('shows Update Ready immediately when restartRequired', (
+      tester,
+    ) async {
+      var restarted = false;
+      final service = UpdateService(
+        versionReader: () async => '1.1.2+4',
+        shorebirdUpdater: _FakeShorebirdUpdater(
+          isAvailable: true,
+          statusToReturn: shorebird.UpdateStatus.restartRequired,
+        ),
+        appRestarter: () async {
+          restarted = true;
+        },
+      );
+
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: ElevatedButton(
+                onPressed: () => showPatchUpdateDialog(
+                  context: context,
+                  updateService: service,
+                  initialResult: const UpdateCheckResult(
+                    status: UpdateStatus.restartRequired,
+                    currentVersion: '1.1.2+4',
+                  ),
+                ),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      );
+
+      await tester.tap(find.text('Open'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Update Ready'), findsOneWidget);
+      expect(find.text('Restart Now'), findsOneWidget);
+      expect(find.text('Later'), findsOneWidget);
+
+      await tester.tap(find.text('Restart Now'));
+      await tester.pumpAndSettle();
+      expect(restarted, isTrue);
     });
   });
 }

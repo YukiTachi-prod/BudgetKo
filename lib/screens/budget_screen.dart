@@ -3,10 +3,12 @@ import 'package:flutter_colorpicker/flutter_colorpicker.dart';
 import 'package:provider/provider.dart';
 import '../database/budget_database.dart';
 import '../providers/ledger_provider.dart';
+import '../services/update_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/math_util.dart';
 import '../widgets/notification_bell.dart';
 import '../widgets/notification_drawer.dart';
+import '../widgets/patch_update_dialog.dart';
 import 'budget_analytics_screen.dart';
 import 'expenses_tab.dart';
 import 'group_wallet_screen.dart';
@@ -17,13 +19,66 @@ import 'temp_group_pool_screen.dart';
 import 'transaction_entry_screen.dart';
 
 class BudgetScreen extends StatefulWidget {
-  const BudgetScreen({super.key});
+  final UpdateService? updateService;
+
+  const BudgetScreen({super.key, this.updateService});
 
   @override
   State<BudgetScreen> createState() => _BudgetScreenState();
 }
 
-class _BudgetScreenState extends State<BudgetScreen> {
+class _BudgetScreenState extends State<BudgetScreen>
+    with WidgetsBindingObserver {
+  late final UpdateService _updateService;
+  bool _isCheckingPatch = false;
+  bool _isPatchDialogVisible = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _updateService = widget.updateService ?? UpdateService();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkForPatchOnOpen();
+    });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkForPatchOnOpen();
+    }
+  }
+
+  Future<void> _checkForPatchOnOpen() async {
+    if (_isCheckingPatch || _isPatchDialogVisible || !mounted) return;
+    _isCheckingPatch = true;
+    try {
+      final result = await _updateService.checkForPatchOnly();
+      if (!mounted || _isPatchDialogVisible) return;
+      if (result.status == UpdateStatus.patchAvailable ||
+          result.status == UpdateStatus.restartRequired) {
+        _isPatchDialogVisible = true;
+        try {
+          await showPatchUpdateDialog(
+            context: context,
+            updateService: _updateService,
+            initialResult: result,
+          );
+        } finally {
+          _isPatchDialogVisible = false;
+        }
+      }
+    } finally {
+      _isCheckingPatch = false;
+    }
+  }
   void _showAccountDialog(BuildContext context, [Account? accountToEdit]) {
     final nameCtrl = TextEditingController(text: accountToEdit?.name ?? '');
     final balanceCtrl = TextEditingController(
