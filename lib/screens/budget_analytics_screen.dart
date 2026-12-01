@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 import '../database/budget_database.dart';
+import '../models/analytics_date_filter.dart';
 import '../providers/ledger_provider.dart';
 import '../providers/settings_provider.dart';
 import '../theme/app_theme.dart';
@@ -16,39 +19,82 @@ class BudgetAnalyticsTab extends StatefulWidget {
 }
 
 class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
-  String _dateFilter = 'This Week';
+  static const int _maxCustomDays = 36500;
+
+  AnalyticsFilterType _filterType = AnalyticsFilterType.last7Days;
+  int _customDays = 14;
+  late final TextEditingController _customDaysController =
+      TextEditingController(text: '$_customDays');
+  DateTime? _customStart;
+  DateTime? _customEnd;
 
   bool _showSectionFilter = false;
   bool _showCharts = true;
   bool _showLoans = true;
   bool _showSubscriptions = true;
 
-  bool _isWithinFilter(DateTime date) {
-    final now = DateTime.now();
-    switch (_dateFilter) {
-      case 'Today':
-        return date.year == now.year &&
-            date.month == now.month &&
-            date.day == now.day;
-      case 'This Week':
-        final startOfWeek = DateTime(
-          now.year,
-          now.month,
-          now.day - (now.weekday - 1),
+  @override
+  void dispose() {
+    _customDaysController.dispose();
+    super.dispose();
+  }
+
+  void _setCustomDays(int days) {
+    final clamped = days.clamp(1, _maxCustomDays);
+    setState(() {
+      _customDays = clamped;
+      _customDaysController.text = '$clamped';
+      _customDaysController.selection = TextSelection.collapsed(
+        offset: _customDaysController.text.length,
+      );
+    });
+  }
+
+  Future<void> _pickCustomDate({
+    required bool isStart,
+    required AnalyticsDateRange dataWindow,
+    required AnalyticsDateRange currentRange,
+  }) async {
+    final initialDate = isStart ? currentRange.start : currentRange.end;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: dataWindow.clampDate(initialDate),
+      firstDate: dataWindow.start,
+      lastDate: dataWindow.end,
+      helpText: isStart ? 'Select start date' : 'Select end date',
+    );
+    if (picked == null || !mounted) return;
+
+    final clampedPicked = dataWindow.clampDate(picked);
+    setState(() {
+      if (isStart) {
+        _customStart = clampedPicked;
+        final existingEnd = dataWindow.clampDate(
+          _customEnd ?? currentRange.end,
         );
-        final endOfWeek = DateTime(
-          startOfWeek.year,
-          startOfWeek.month,
-          startOfWeek.day + 7,
+        _customEnd = clampedPicked.isAfter(existingEnd)
+            ? clampedPicked
+            : existingEnd;
+      } else {
+        _customEnd = clampedPicked;
+        final existingStart = dataWindow.clampDate(
+          _customStart ?? currentRange.start,
         );
-        return !date.isBefore(startOfWeek) && date.isBefore(endOfWeek);
-      case 'This Month':
-        return date.year == now.year && date.month == now.month;
-      case 'This Year':
-        return date.year == now.year;
-      default:
-        return true;
+        _customStart = clampedPicked.isBefore(existingStart)
+            ? clampedPicked
+            : existingStart;
+      }
+    });
+  }
+
+  String _formatWindowSpan(AnalyticsDateRange range) {
+    if (range.start == range.end) {
+      return DateFormat('MMM d, y').format(range.start);
     }
+    if (range.start.year == range.end.year) {
+      return '${DateFormat('MMM d').format(range.start)} – ${DateFormat('MMM d, y').format(range.end)}';
+    }
+    return '${DateFormat('MMM d, y').format(range.start)} – ${DateFormat('MMM d, y').format(range.end)}';
   }
 
   @override
@@ -61,9 +107,22 @@ class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
     final expenseColor = AppTheme.expenseColor(theme.brightness);
     final transferColor = AppTheme.transferColor(theme.brightness);
 
-    final filteredTransactions = provider.recentTransactions
-        .where((tx) => _isWithinFilter(tx.date))
-        .toList();
+    final dataWindow = AnalyticsDateFilter.dataWindowFromDates(
+      provider.allTransactions.map((tx) => tx.date),
+    );
+    final dateFilter = AnalyticsDateFilter(
+      type: _filterType,
+      customDays: _customDays,
+      customStart: _customStart,
+      customEnd: _customEnd,
+    );
+    final resolvedRange = dateFilter.resolveRange(dataWindow: dataWindow);
+
+    final filteredTransactions = resolvedRange == null
+        ? <LedgerTransaction>[]
+        : provider.allTransactions
+              .where((tx) => resolvedRange.contains(tx.date))
+              .toList();
 
     final Map<int, double> categoryExpenses = {};
     for (var tx in filteredTransactions) {
@@ -139,20 +198,240 @@ class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
                   },
                 ),
                 const SizedBox(width: 4),
-                FlatDropdownPill<String>(
-                  value: _dateFilter,
-                  items: ['Today', 'This Week', 'This Month', 'This Year']
-                      .map((f) => DropdownMenuItem(value: f, child: Text(f)))
-                      .toList(),
+                FlatDropdownPill<AnalyticsFilterType>(
+                  value: _filterType,
+                  items: const [
+                    DropdownMenuItem(
+                      value: AnalyticsFilterType.today,
+                      child: Text('Today'),
+                    ),
+                    DropdownMenuItem(
+                      value: AnalyticsFilterType.last7Days,
+                      child: Text('Last 7 Days'),
+                    ),
+                    DropdownMenuItem(
+                      value: AnalyticsFilterType.last30Days,
+                      child: Text('Last 30 Days'),
+                    ),
+                    DropdownMenuItem(
+                      value: AnalyticsFilterType.lastXDays,
+                      child: Text('Last X Days'),
+                    ),
+                    DropdownMenuItem(
+                      value: AnalyticsFilterType.customRange,
+                      child: Text('Custom Range'),
+                    ),
+                  ],
                   onChanged: (val) {
                     if (val != null) {
-                      setState(() => _dateFilter = val);
+                      setState(() {
+                        _filterType = val;
+                        if (val == AnalyticsFilterType.customRange &&
+                            dataWindow != null) {
+                          _customStart = dataWindow.clampDate(
+                            _customStart ?? dataWindow.start,
+                          );
+                          _customEnd = dataWindow.clampDate(
+                            _customEnd ?? dataWindow.end,
+                          );
+                          if (_customStart!.isAfter(_customEnd!)) {
+                            _customEnd = _customStart;
+                          }
+                        }
+                      });
                     }
                   },
                 ),
               ],
             ),
           ),
+          if (_filterType == AnalyticsFilterType.lastXDays)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: FlatCard(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'CUSTOM WINDOW',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            letterSpacing: 0.8,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        if (resolvedRange != null)
+                          Text(
+                            _formatWindowSpan(resolvedRange),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.secondary,
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Text('Last', style: theme.textTheme.bodyMedium),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          key: const Key('analytics_custom_days_decrement'),
+                          icon: const Icon(Icons.remove_rounded, size: 18),
+                          style: IconButton.styleFrom(
+                            backgroundColor: AppTheme.surfaceSubtle(context),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: _customDays > 1
+                              ? () => _setCustomDays(_customDays - 1)
+                              : null,
+                        ),
+                        const SizedBox(width: 6),
+                        SizedBox(
+                          width: 72,
+                          child: TextField(
+                            key: const Key('analytics_custom_days_input'),
+                            controller: _customDaysController,
+                            keyboardType: TextInputType.number,
+                            textAlign: TextAlign.center,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.digitsOnly,
+                            ],
+                            decoration: InputDecoration(
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 8,
+                              ),
+                              filled: true,
+                              fillColor: AppTheme.surfaceSubtle(context),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(
+                                  AppTheme.innerRadius,
+                                ),
+                                borderSide: BorderSide.none,
+                              ),
+                            ),
+                            onChanged: (value) {
+                              final parsed = int.tryParse(value);
+                              if (parsed != null && parsed >= 1) {
+                                final clamped = parsed.clamp(1, _maxCustomDays);
+                                setState(() => _customDays = clamped);
+                              }
+                            },
+                            onEditingComplete: () {
+                              _setCustomDays(_customDays);
+                              FocusScope.of(context).unfocus();
+                            },
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        IconButton(
+                          key: const Key('analytics_custom_days_increment'),
+                          icon: const Icon(Icons.add_rounded, size: 18),
+                          style: IconButton.styleFrom(
+                            backgroundColor: AppTheme.surfaceSubtle(context),
+                            visualDensity: VisualDensity.compact,
+                          ),
+                          onPressed: _customDays < _maxCustomDays
+                              ? () => _setCustomDays(_customDays + 1)
+                              : null,
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          _customDays == 1 ? 'day' : 'days',
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          if (_filterType == AnalyticsFilterType.customRange)
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: FlatCard(
+                padding: const EdgeInsets.all(14),
+                child: dataWindow == null || resolvedRange == null
+                    ? Row(
+                        children: [
+                          Icon(
+                            Icons.info_outline_rounded,
+                            size: 18,
+                            color: theme.colorScheme.secondary,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'No data entries yet. Add a transaction to choose a date range.',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: theme.colorScheme.secondary,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                'DATE RANGE',
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  letterSpacing: 0.8,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                              Flexible(
+                                child: Text(
+                                  'Window: ${_formatWindowSpan(dataWindow)}',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: theme.colorScheme.secondary,
+                                  ),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _DatePickerPill(
+                                  key: const Key('analytics_custom_from_button'),
+                                  label: 'From',
+                                  date: resolvedRange.start,
+                                  onTap: () => _pickCustomDate(
+                                    isStart: true,
+                                    dataWindow: dataWindow,
+                                    currentRange: resolvedRange,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: _DatePickerPill(
+                                  key: const Key('analytics_custom_to_button'),
+                                  label: 'To',
+                                  date: resolvedRange.end,
+                                  onTap: () => _pickCustomDate(
+                                    isStart: false,
+                                    dataWindow: dataWindow,
+                                    currentRange: resolvedRange,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+              ),
+            ),
           AnimatedCrossFade(
             duration: const Duration(milliseconds: 180),
             crossFadeState: _showSectionFilter
@@ -216,7 +495,7 @@ class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
                   categoryExpenses: categoryExpenses,
                   recentTransactions: filteredTransactions,
                   allTransactions: provider.allTransactions,
-                  dateFilter: _dateFilter,
+                  dateFilter: dateFilter,
                 ),
               )
             else
@@ -419,8 +698,67 @@ class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
                   ],
                 ),
               ),
-          ],
+            ],
         ],
+      ),
+    );
+  }
+}
+
+class _DatePickerPill extends StatelessWidget {
+  final String label;
+  final DateTime date;
+  final VoidCallback onTap;
+
+  const _DatePickerPill({
+    super.key,
+    required this.label,
+    required this.date,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Material(
+      color: AppTheme.surfaceSubtle(context),
+      borderRadius: BorderRadius.circular(AppTheme.innerRadius),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.secondary,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      DateFormat('MMM d, y').format(date),
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
+              ),
+              Icon(
+                Icons.calendar_today_rounded,
+                size: 16,
+                color: theme.colorScheme.secondary,
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

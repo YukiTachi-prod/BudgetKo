@@ -3,9 +3,12 @@ import 'package:flutter/services.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../models/analytics_date_filter.dart';
 import '../providers/settings_provider.dart';
 import '../database/budget_database.dart';
 import '../theme/app_theme.dart';
+
+enum _ChartGranularity { daily, weekly, monthly }
 
 class BudgetAnalytics extends StatefulWidget {
   final List<Account> accounts;
@@ -13,7 +16,8 @@ class BudgetAnalytics extends StatefulWidget {
   final Map<int, double> categoryExpenses;
   final List<LedgerTransaction> recentTransactions;
   final List<LedgerTransaction> allTransactions;
-  final String dateFilter;
+  final AnalyticsDateFilter dateFilter;
+  final DateTime? now;
 
   const BudgetAnalytics({
     super.key,
@@ -23,6 +27,7 @@ class BudgetAnalytics extends StatefulWidget {
     required this.recentTransactions,
     this.allTransactions = const [],
     required this.dateFilter,
+    this.now,
   });
 
   @override
@@ -33,125 +38,65 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
   final PageController _chartPageController = PageController(initialPage: 1000);
   final PageController _donutPageController = PageController(initialPage: 1000);
 
-  String get _selectedPeriod {
-    switch (widget.dateFilter) {
-      case 'This Week':
-        return 'Week';
-      case 'This Month':
-        return 'Month';
-      case 'This Year':
-        return 'Year';
-      case 'Today':
-      default:
-        return 'Today';
+  List<LedgerTransaction> get _sourceTransactions =>
+      widget.allTransactions.isNotEmpty
+      ? widget.allTransactions
+      : widget.recentTransactions;
+
+  AnalyticsDateRange? get _dataWindow =>
+      AnalyticsDateFilter.dataWindowFromDates(
+        _sourceTransactions.map((tx) => tx.date),
+      );
+
+  AnalyticsDateRange? get _resolvedRange =>
+      widget.dateFilter.resolveRange(now: widget.now, dataWindow: _dataWindow);
+
+  String get _filterLabel =>
+      widget.dateFilter.label(now: widget.now, dataWindow: _dataWindow);
+
+  _ChartGranularity _granularityFor(AnalyticsDateRange range) {
+    final days = range.dayCount;
+    if (days <= 60) return _ChartGranularity.daily;
+    if (days <= 180) return _ChartGranularity.weekly;
+    return _ChartGranularity.monthly;
+  }
+
+  int _bucketCountFor(AnalyticsDateRange range) {
+    switch (_granularityFor(range)) {
+      case _ChartGranularity.daily:
+        return range.dayCount;
+      case _ChartGranularity.weekly:
+        return (range.dayCount / 7).ceil();
+      case _ChartGranularity.monthly:
+        return (range.end.year - range.start.year) * 12 +
+            (range.end.month - range.start.month) +
+            1;
     }
   }
 
   bool get _hasEnoughDataForFilter {
-    final now = DateTime.now();
-    DateTime priorStart;
-    DateTime priorEnd;
-
-    switch (widget.dateFilter) {
-      case 'Today':
-        final currentStart = DateTime(now.year, now.month, now.day);
-        priorStart = currentStart.subtract(const Duration(days: 1));
-        priorEnd = currentStart.subtract(const Duration(milliseconds: 1));
-        break;
-      case 'This Week':
-        final startOfWeek = DateTime(
-          now.year,
-          now.month,
-          now.day - (now.weekday - 1),
-        );
-        final currentStart = startOfWeek;
-        priorStart = DateTime(
-          startOfWeek.year,
-          startOfWeek.month,
-          startOfWeek.day - 7,
-        );
-        priorEnd = currentStart.subtract(const Duration(milliseconds: 1));
-        break;
-      case 'This Month':
-        final currentStart = DateTime(now.year, now.month, 1);
-        final priorYear = now.month == 1 ? now.year - 1 : now.year;
-        final priorMonth = now.month == 1 ? 12 : now.month - 1;
-        priorStart = DateTime(priorYear, priorMonth, 1);
-        priorEnd = currentStart.subtract(const Duration(milliseconds: 1));
-        break;
-      case 'This Year':
-      default:
-        final currentStart = DateTime(now.year, 1, 1);
-        priorStart = DateTime(now.year - 1, 1, 1);
-        priorEnd = currentStart.subtract(const Duration(milliseconds: 1));
-        break;
-    }
-
-    final txList = widget.allTransactions.isNotEmpty
-        ? widget.allTransactions
-        : widget.recentTransactions;
-
-    return txList.any(
-      (tx) => !tx.date.isBefore(priorStart) && !tx.date.isAfter(priorEnd),
-    );
+    final range = _resolvedRange;
+    if (range == null) return false;
+    final prior = range.priorRange;
+    return _sourceTransactions.any((tx) => prior.contains(tx.date));
   }
 
   Map<String, dynamic> _getCategoryTrend(BudgetCategory c) {
-    final now = DateTime.now();
-    DateTime currentStart;
-    DateTime currentEnd = now;
-    DateTime priorStart;
-    DateTime priorEnd;
-    String periodLabel;
-
-    switch (widget.dateFilter) {
-      case 'Today':
-        periodLabel = 'yesterday';
-        currentStart = DateTime(now.year, now.month, now.day);
-        priorStart = currentStart.subtract(const Duration(days: 1));
-        priorEnd = currentStart.subtract(const Duration(milliseconds: 1));
-        break;
-      case 'This Week':
-        periodLabel = 'last week';
-        final startOfWeek = DateTime(
-          now.year,
-          now.month,
-          now.day - (now.weekday - 1),
-        );
-        currentStart = startOfWeek;
-        priorStart = DateTime(
-          startOfWeek.year,
-          startOfWeek.month,
-          startOfWeek.day - 7,
-        );
-        priorEnd = currentStart.subtract(const Duration(milliseconds: 1));
-        break;
-      case 'This Month':
-        periodLabel = 'last month';
-        currentStart = DateTime(now.year, now.month, 1);
-        final priorYear = now.month == 1 ? now.year - 1 : now.year;
-        final priorMonth = now.month == 1 ? 12 : now.month - 1;
-        priorStart = DateTime(priorYear, priorMonth, 1);
-        priorEnd = currentStart.subtract(const Duration(milliseconds: 1));
-        break;
-      case 'This Year':
-      default:
-        periodLabel = 'last year';
-        currentStart = DateTime(now.year, 1, 1);
-        priorStart = DateTime(now.year - 1, 1, 1);
-        priorEnd = currentStart.subtract(const Duration(milliseconds: 1));
-        break;
+    final range = _resolvedRange;
+    final periodLabel = widget.dateFilter.priorPeriodLabel();
+    if (range == null) {
+      return {
+        'hasEnoughData': false,
+        'periodLabel': periodLabel,
+        'message': 'Not enough data',
+        'rate': 0.0,
+        'isIncrease': false,
+      };
     }
 
-    final txList = widget.allTransactions.isNotEmpty
-        ? widget.allTransactions
-        : widget.recentTransactions;
-
-    final priorPeriodAllTx = txList.where(
-      (tx) => !tx.date.isBefore(priorStart) && !tx.date.isAfter(priorEnd),
-    );
-
-    final bool hasEnoughData = priorPeriodAllTx.isNotEmpty;
+    final priorRange = range.priorRange;
+    final txList = _sourceTransactions;
+    final bool hasEnoughData = txList.any((tx) => priorRange.contains(tx.date));
 
     if (!hasEnoughData) {
       return {
@@ -168,8 +113,7 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
           (tx) =>
               tx.transactionType == TransactionType.expense.index &&
               tx.categoryId == c.id &&
-              !tx.date.isBefore(currentStart) &&
-              !tx.date.isAfter(currentEnd),
+              range.contains(tx.date),
         )
         .fold(0.0, (sum, tx) => sum + tx.amount);
 
@@ -178,8 +122,7 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
           (tx) =>
               tx.transactionType == TransactionType.expense.index &&
               tx.categoryId == c.id &&
-              !tx.date.isBefore(priorStart) &&
-              !tx.date.isAfter(priorEnd),
+              priorRange.contains(tx.date),
         )
         .fold(0.0, (sum, tx) => sum + tx.amount);
 
@@ -243,113 +186,192 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
     super.dispose();
   }
 
-  DateTime _getDateForIndex(int index, DateTime now) {
-    if (_selectedPeriod == 'Week') {
-      final startOfWeek = DateTime(
-        now.year,
-        now.month,
-        now.day - (now.weekday - 1),
-      );
-      return DateTime(
-        startOfWeek.year,
-        startOfWeek.month,
-        startOfWeek.day + index,
-      );
-    } else if (_selectedPeriod == 'Month') {
-      return DateTime(now.year, now.month, index + 1);
-    } else {
-      return DateTime(now.year, index + 1, 1);
+  DateTime _getBucketStartDate(int index, AnalyticsDateRange range) {
+    switch (_granularityFor(range)) {
+      case _ChartGranularity.daily:
+        return analyticsAddCalendarDays(range.start, index);
+      case _ChartGranularity.weekly:
+        return analyticsAddCalendarDays(range.start, index * 7);
+      case _ChartGranularity.monthly:
+        return DateTime(range.start.year, range.start.month + index, 1);
     }
   }
 
-  String _formatTooltipDate(int index, DateTime now) {
-    final date = _getDateForIndex(index, now);
-    if (_selectedPeriod == 'Week' || _selectedPeriod == 'Month') {
-      return DateFormat('EEE, MMM d').format(date);
-    } else {
-      return DateFormat('MMMM yyyy').format(date);
+  String _formatTooltipDate(int index, AnalyticsDateRange range) {
+    final granularity = _granularityFor(range);
+    final spansYears = range.start.year != range.end.year;
+    final bucketStart = _getBucketStartDate(index, range);
+    switch (granularity) {
+      case _ChartGranularity.daily:
+        return DateFormat(
+          spansYears ? 'EEE, MMM d, y' : 'EEE, MMM d',
+        ).format(bucketStart);
+      case _ChartGranularity.weekly:
+        final rawEnd = analyticsAddCalendarDays(bucketStart, 6);
+        final bucketEnd = rawEnd.isAfter(range.end) ? range.end : rawEnd;
+        final fmt = DateFormat(spansYears ? 'MMM d, y' : 'MMM d');
+        return '${fmt.format(bucketStart)} – ${fmt.format(bucketEnd)}';
+      case _ChartGranularity.monthly:
+        return DateFormat('MMMM yyyy').format(bucketStart);
     }
   }
 
-  Widget _buildBottomTitle(double value, TitleMeta meta) {
+  Widget _buildBottomTitle(
+    double value,
+    TitleMeta meta,
+    AnalyticsDateRange range,
+  ) {
     if (value != value.toInt()) {
       return const SizedBox.shrink();
     }
     final int i = value.toInt();
-    final now = DateTime.now();
-    String text = '';
-    if (_selectedPeriod == 'Week') {
-      if (i < 0 || i > 6) return const SizedBox.shrink();
-      final date = _getDateForIndex(i, now);
-      text = DateFormat('EEE').format(date);
-    } else if (_selectedPeriod == 'Month') {
-      final daysInMonth = DateUtils.getDaysInMonth(now.year, now.month);
-      if (i < 0 || i >= daysInMonth) return const SizedBox.shrink();
-      if (i % 5 != 0 && i != daysInMonth - 1) {
-        return const SizedBox.shrink();
-      }
-      if (i == 25 && daysInMonth - 1 - i <= 2) {
-        return const SizedBox.shrink();
-      }
-      final date = _getDateForIndex(i, now);
-      text = DateFormat('dd/MM').format(date);
-    } else if (_selectedPeriod == 'Year') {
-      if (i < 0 || i >= 12) return const SizedBox.shrink();
-      final date = _getDateForIndex(i, now);
-      text = DateFormat('MMM').format(date);
+    final int bucketCount = _bucketCountFor(range);
+    if (i < 0 || i >= bucketCount) return const SizedBox.shrink();
+
+    final granularity = _granularityFor(range);
+    final bucketDate = _getBucketStartDate(i, range);
+
+    if (granularity == _ChartGranularity.daily && bucketCount <= 7) {
+      return Text(
+        DateFormat('EEE').format(bucketDate),
+        style: const TextStyle(fontSize: 10),
+      );
     }
+
+    final int targetLabels = granularity == _ChartGranularity.monthly ? 6 : 5;
+    final int step = (bucketCount / targetLabels).ceil().clamp(1, bucketCount);
+    final bool isLast = i == bucketCount - 1;
+    if (i % step != 0 && !isLast) {
+      return const SizedBox.shrink();
+    }
+    if (!isLast && (bucketCount - 1 - i) < (step * 0.6).ceil()) {
+      return const SizedBox.shrink();
+    }
+
+    final String text;
+    if (granularity == _ChartGranularity.monthly) {
+      final spansYears = range.start.year != range.end.year;
+      text = DateFormat(spansYears ? 'MMM yy' : 'MMM').format(bucketDate);
+    } else {
+      text = DateFormat('dd/MM').format(bucketDate);
+    }
+
     return Text(text, style: const TextStyle(fontSize: 10));
   }
 
-  List<FlSpot> _getSpots() {
+  List<FlSpot> _getSpots(AnalyticsDateRange range) {
     final Map<int, double> grouped = {};
-    final now = DateTime.now();
-    for (var tx in widget.recentTransactions) {
-      if (tx.transactionType == TransactionType.expense.index) {
-        if (_selectedPeriod == 'Week') {
-          final startOfWeek = DateTime(
-            now.year,
-            now.month,
-            now.day - (now.weekday - 1),
-          );
-          final endOfWeek = DateTime(
-            startOfWeek.year,
-            startOfWeek.month,
-            startOfWeek.day + 7,
-          );
-          if (!tx.date.isBefore(startOfWeek) && tx.date.isBefore(endOfWeek)) {
-            grouped[tx.date.weekday - 1] =
-                (grouped[tx.date.weekday - 1] ?? 0) + tx.amount;
-          }
-        } else if (_selectedPeriod == 'Month') {
-          if (tx.date.year == now.year && tx.date.month == now.month) {
-            grouped[tx.date.day - 1] =
-                (grouped[tx.date.day - 1] ?? 0) + tx.amount;
-          }
-        } else if (_selectedPeriod == 'Year') {
-          if (tx.date.year == now.year) {
-            grouped[tx.date.month - 1] =
-                (grouped[tx.date.month - 1] ?? 0) + tx.amount;
-          }
-        }
+    final granularity = _granularityFor(range);
+    final bucketCount = _bucketCountFor(range);
+
+    for (final tx in widget.recentTransactions) {
+      if (tx.transactionType != TransactionType.expense.index) continue;
+      if (!range.contains(tx.date)) continue;
+
+      final int bucketIndex;
+      switch (granularity) {
+        case _ChartGranularity.daily:
+          bucketIndex =
+              analyticsInclusiveDays(range.start, analyticsDateOnly(tx.date)) -
+              1;
+          break;
+        case _ChartGranularity.weekly:
+          bucketIndex =
+              (analyticsInclusiveDays(range.start, analyticsDateOnly(tx.date)) -
+                  1) ~/
+              7;
+          break;
+        case _ChartGranularity.monthly:
+          bucketIndex =
+              (tx.date.year - range.start.year) * 12 +
+              (tx.date.month - range.start.month);
+          break;
+      }
+
+      if (bucketIndex >= 0 && bucketIndex < bucketCount) {
+        grouped[bucketIndex] = (grouped[bucketIndex] ?? 0) + tx.amount;
       }
     }
-    final int maxIndex = _selectedPeriod == 'Week'
-        ? 7
-        : (_selectedPeriod == 'Month'
-              ? DateUtils.getDaysInMonth(now.year, now.month)
-              : 12);
-    final spots = <FlSpot>[];
-    for (int i = 0; i < maxIndex; i++) {
-      spots.add(FlSpot(i.toDouble(), grouped[i] ?? 0.0));
+
+    return List<FlSpot>.generate(
+      bucketCount,
+      (i) => FlSpot(i.toDouble(), grouped[i] ?? 0.0),
+    );
+  }
+
+  double _barWidthFor(int bucketCount) {
+    if (bucketCount <= 7) return 16;
+    if (bucketCount <= 14) return 10;
+    if (bucketCount <= 31) return 5;
+    return 3;
+  }
+
+  Widget _buildSingleDaySummary(
+    BuildContext context, {
+    required ThemeData theme,
+    required String currency,
+    required String filterLabel,
+    required bool hasRange,
+  }) {
+    if (!hasRange) {
+      return Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Text('Expenses ($filterLabel)', style: theme.textTheme.titleMedium),
+          const Spacer(),
+          Text(
+            'No data entries yet.',
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.secondary,
+            ),
+          ),
+          const Spacer(),
+        ],
+      );
     }
-    return spots;
+
+    final totalSpent = widget.categoryExpenses.values.fold(
+      0.0,
+      (a, b) => a + b,
+    );
+    final subtitle = widget.dateFilter.type == AnalyticsFilterType.today
+        ? "Today's Total"
+        : 'Day Total';
+
+    return Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        Text(
+          'Expenses ($filterLabel)',
+          style: theme.textTheme.titleMedium,
+          overflow: TextOverflow.ellipsis,
+        ),
+        const Spacer(),
+        Text(
+          subtitle,
+          style: theme.textTheme.titleLarge?.copyWith(color: Colors.grey),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          '$currency${totalSpent.toStringAsFixed(2)}',
+          style: theme.textTheme.displayLarge?.copyWith(
+            fontWeight: FontWeight.bold,
+            color: theme.colorScheme.primary,
+          ),
+        ),
+        const Spacer(),
+      ],
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final currency = context.watch<SettingsProvider>().currency;
     final theme = Theme.of(context);
+    final range = _resolvedRange;
+    final filterLabel = _filterLabel;
+    final dayCount = range?.dayCount ?? 1;
+    final isSingleDay = range == null || range.isSingleDay;
 
     return Column(
       children: [
@@ -376,53 +398,12 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
               }
 
               double limit = baseLimit;
-              String periodLabel = basePeriod;
-
-              final now = DateTime.now();
-              final daysInMonth = DateUtils.getDaysInMonth(now.year, now.month);
-              final daysInYear =
-                  DateTime(
-                    now.year,
-                    12,
-                    31,
-                  ).difference(DateTime(now.year, 1, 1)).inDays +
-                  1;
-
-              switch (widget.dateFilter) {
-                case 'Today':
-                  if (basePeriod == 'Weekly') {
-                    limit = baseLimit / 7;
-                  } else if (basePeriod == 'Monthly') {
-                    limit = baseLimit / daysInMonth;
-                  }
-                  periodLabel = 'Today';
-                  break;
-                case 'This Week':
-                  if (basePeriod == 'Daily') {
-                    limit = baseLimit * 7;
-                  } else if (basePeriod == 'Monthly') {
-                    limit = (baseLimit * 12) / 52;
-                  }
-                  periodLabel = 'This Week';
-                  break;
-                case 'This Month':
-                  if (basePeriod == 'Daily') {
-                    limit = baseLimit * daysInMonth;
-                  } else if (basePeriod == 'Weekly') {
-                    limit = baseLimit * (daysInMonth / 7);
-                  }
-                  periodLabel = 'This Month';
-                  break;
-                case 'This Year':
-                  if (basePeriod == 'Daily') {
-                    limit = baseLimit * daysInYear;
-                  } else if (basePeriod == 'Weekly') {
-                    limit = baseLimit * 52;
-                  } else if (basePeriod == 'Monthly') {
-                    limit = baseLimit * 12;
-                  }
-                  periodLabel = 'This Year';
-                  break;
+              if (basePeriod == 'Daily') {
+                limit = baseLimit * dayCount;
+              } else if (basePeriod == 'Weekly') {
+                limit = baseLimit * (dayCount / 7.0);
+              } else if (basePeriod == 'Monthly') {
+                limit = baseLimit * (dayCount / 30.0);
               }
 
               final percent = limit > 0 ? (spent / limit).clamp(0.0, 1.0) : 0.0;
@@ -445,13 +426,17 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          '${c.name} ($periodLabel)',
-                          style: TextStyle(
-                            color: Color(c.colorHex),
-                            fontWeight: FontWeight.w600,
+                        Expanded(
+                          child: Text(
+                            '${c.name} ($filterLabel)',
+                            style: TextStyle(
+                              color: Color(c.colorHex),
+                              fontWeight: FontWeight.w600,
+                            ),
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
+                        const SizedBox(width: 8),
                         Text(
                           '$currency${spent.toStringAsFixed(2)} / $currency${limit.toStringAsFixed(2)}',
                           style: theme.textTheme.bodySmall?.copyWith(
@@ -528,321 +513,296 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
         const SizedBox(height: 16),
         SizedBox(
           height: 250,
-          child: Stack(
-            children: [
-              PageView.builder(
-                itemCount: widget.dateFilter == 'Today' ? 1 : null,
-                controller: _chartPageController,
-                physics: const NeverScrollableScrollPhysics(),
-                itemBuilder: (context, index) {
-                  final pageType = index % 2;
-                  if (pageType == 0) {
-                    if (widget.dateFilter == 'Today') {
-                      final totalToday = widget.categoryExpenses.values.fold(
-                        0.0,
-                        (a, b) => a + b,
-                      );
-                      return Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Expenses (Today)',
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          const Spacer(),
-                          Text(
-                            'Today\'s Total',
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              color: Colors.grey,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            '$currency${totalToday.toStringAsFixed(2)}',
-                            style: theme.textTheme.displayLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: theme.colorScheme.primary,
-                            ),
-                          ),
-                          const Spacer(),
-                        ],
-                      );
-                    }
-                    return Column(
-                      children: [
-                        Text(
-                          'Expenses (${widget.dateFilter})',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.only(
-                              right: 16.0,
-                              top: 16.0,
-                            ),
-                            child: LineChart(
-                              LineChartData(
-                                lineTouchData: LineTouchData(
-                                  touchTooltipData: LineTouchTooltipData(
-                                    getTooltipColor: (spot) => theme
-                                        .colorScheme
-                                        .surfaceContainerHighest,
-                                    getTooltipItems: (touchedSpots) {
-                                      return touchedSpots.map((spot) {
-                                        final int i = spot.x.toInt();
-                                        final now = DateTime.now();
-                                        final dateLabel = _formatTooltipDate(
-                                          i,
-                                          now,
-                                        );
-                                        return LineTooltipItem(
-                                          '$dateLabel\n$currency${spot.y.toStringAsFixed(2)}',
-                                          TextStyle(
-                                            color: theme.colorScheme.onSurface,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                        );
-                                      }).toList();
-                                    },
-                                  ),
-                                ),
-                                gridData: FlGridData(
-                                  show: true,
-                                  drawVerticalLine: false,
-                                  getDrawingHorizontalLine: (value) => FlLine(
-                                    color: theme.colorScheme.onSurface
-                                        .withValues(alpha: 0.2),
-                                    strokeWidth: 1.5,
-                                    dashArray: [4, 4],
-                                  ),
-                                ),
-                                titlesData: FlTitlesData(
-                                  topTitles: const AxisTitles(
-                                    sideTitles: SideTitles(showTitles: false),
-                                  ),
-                                  rightTitles: const AxisTitles(
-                                    sideTitles: SideTitles(showTitles: false),
-                                  ),
-                                  leftTitles: AxisTitles(
-                                    sideTitles: SideTitles(
-                                      showTitles: true,
-                                      reservedSize: 36,
-                                      getTitlesWidget: (value, meta) {
-                                        if (value != value.toInt()) {
-                                          return const SizedBox.shrink();
-                                        }
-                                        return Text(
-                                          value.toInt().toString(),
-                                          style: const TextStyle(fontSize: 10),
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                  bottomTitles: AxisTitles(
-                                    sideTitles: SideTitles(
-                                      showTitles: true,
-                                      reservedSize: 22,
-                                      interval: 1,
-                                      getTitlesWidget: _buildBottomTitle,
-                                    ),
-                                  ),
-                                ),
-                                borderData: FlBorderData(show: false),
-                                lineBarsData: [
-                                  LineChartBarData(
-                                    spots: _getSpots(),
-                                    isCurved: false,
-                                    color: theme.colorScheme.primary,
-                                    barWidth: 3,
-                                    isStrokeCapRound: true,
-                                    dotData: const FlDotData(show: false),
-                                    belowBarData: BarAreaData(
-                                      show: true,
-                                      color: theme.colorScheme.primary
-                                          .withValues(alpha: 0.2),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  } else {
-                    if (widget.dateFilter == 'Today') {
-                      final totalToday = widget.categoryExpenses.values.fold(
-                        0.0,
-                        (a, b) => a + b,
-                      );
-                      return Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            'Expenses (Bar - Today)',
-                            style: theme.textTheme.titleMedium,
-                          ),
-                          const Spacer(),
-                          Text(
-                            'Today\'s Total',
-                            style: theme.textTheme.titleLarge?.copyWith(
-                              color: Colors.grey,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          Text(
-                            '$currency${totalToday.toStringAsFixed(2)}',
-                            style: theme.textTheme.displayLarge?.copyWith(
-                              fontWeight: FontWeight.bold,
-                              color: theme.colorScheme.primary,
-                            ),
-                          ),
-                          const Spacer(),
-                        ],
-                      );
-                    }
-                    return Column(
-                      children: [
-                        Text(
-                          'Expenses (Bar - ${widget.dateFilter})',
-                          style: theme.textTheme.titleMedium,
-                        ),
-                        const SizedBox(height: 16),
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.only(
-                              right: 16.0,
-                              top: 16.0,
-                            ),
-                            child: BarChart(
-                              BarChartData(
-                                barTouchData: BarTouchData(
-                                  touchTooltipData: BarTouchTooltipData(
-                                    getTooltipColor: (group) => theme
-                                        .colorScheme
-                                        .surfaceContainerHighest,
-                                    getTooltipItem:
-                                        (group, groupIndex, rod, rodIndex) {
-                                          final int i = group.x;
-                                          final now = DateTime.now();
-                                          final dateLabel = _formatTooltipDate(
-                                            i,
-                                            now,
-                                          );
-                                          return BarTooltipItem(
-                                            '$dateLabel\n$currency${rod.toY.toStringAsFixed(2)}',
-                                            TextStyle(
-                                              color:
-                                                  theme.colorScheme.onSurface,
-                                              fontWeight: FontWeight.bold,
-                                            ),
-                                          );
-                                        },
-                                  ),
-                                ),
-                                gridData: FlGridData(
-                                  show: true,
-                                  drawVerticalLine: false,
-                                  getDrawingHorizontalLine: (value) => FlLine(
-                                    color: theme.colorScheme.onSurface
-                                        .withValues(alpha: 0.2),
-                                    strokeWidth: 1.5,
-                                    dashArray: [4, 4],
-                                  ),
-                                ),
-                                titlesData: FlTitlesData(
-                                  topTitles: const AxisTitles(
-                                    sideTitles: SideTitles(showTitles: false),
-                                  ),
-                                  rightTitles: const AxisTitles(
-                                    sideTitles: SideTitles(showTitles: false),
-                                  ),
-                                  leftTitles: AxisTitles(
-                                    sideTitles: SideTitles(
-                                      showTitles: true,
-                                      reservedSize: 36,
-                                      getTitlesWidget: (value, meta) {
-                                        if (value != value.toInt()) {
-                                          return const SizedBox.shrink();
-                                        }
-                                        return Text(
-                                          value.toInt().toString(),
-                                          style: const TextStyle(fontSize: 10),
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                  bottomTitles: AxisTitles(
-                                    sideTitles: SideTitles(
-                                      showTitles: true,
-                                      reservedSize: 22,
-                                      interval: 1,
-                                      getTitlesWidget: _buildBottomTitle,
-                                    ),
-                                  ),
-                                ),
-                                borderData: FlBorderData(show: false),
-                                barGroups: () {
-                                  final spots = _getSpots();
-                                  return spots
-                                      .map(
-                                        (spot) => BarChartGroupData(
-                                          x: spot.x.toInt(),
-                                          barRods: [
-                                            BarChartRodData(
-                                              toY: spot.y,
-                                              color: theme.colorScheme.primary,
-                                              width: _selectedPeriod == 'Month'
-                                                  ? 4
-                                                  : 16,
-                                              borderRadius:
-                                                  const BorderRadius.vertical(
-                                                    top: Radius.circular(4),
-                                                  ),
-                                            ),
-                                          ],
-                                        ),
-                                      )
-                                      .toList();
-                                }(),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    );
-                  }
-                },
-              ),
-              if (widget.dateFilter != 'Today')
-                Row(
+          child: isSingleDay
+              ? _buildSingleDaySummary(
+                  context,
+                  theme: theme,
+                  currency: currency,
+                  filterLabel: filterLabel,
+                  hasRange: range != null,
+                )
+              : Stack(
                   children: [
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.translucent,
-                        onTap: () {
-                          _chartPageController.previousPage(
-                            duration: const Duration(milliseconds: 150),
-                            curve: Curves.easeOut,
+                    PageView.builder(
+                      controller: _chartPageController,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemBuilder: (context, index) {
+                        final pageType = index % 2;
+                        final spots = _getSpots(range);
+                        final bucketCount = spots.length;
+                        if (pageType == 0) {
+                          return Column(
+                            children: [
+                              Text(
+                                'Expenses ($filterLabel)',
+                                style: theme.textTheme.titleMedium,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(
+                                    right: 16.0,
+                                    top: 16.0,
+                                  ),
+                                  child: LineChart(
+                                    LineChartData(
+                                      lineTouchData: LineTouchData(
+                                        touchTooltipData: LineTouchTooltipData(
+                                          getTooltipColor: (spot) => theme
+                                              .colorScheme
+                                              .surfaceContainerHighest,
+                                          getTooltipItems: (touchedSpots) {
+                                            return touchedSpots.map((spot) {
+                                              final int i = spot.x.toInt();
+                                              final dateLabel =
+                                                  _formatTooltipDate(i, range);
+                                              return LineTooltipItem(
+                                                '$dateLabel\n$currency${spot.y.toStringAsFixed(2)}',
+                                                TextStyle(
+                                                  color: theme
+                                                      .colorScheme
+                                                      .onSurface,
+                                                  fontWeight: FontWeight.bold,
+                                                ),
+                                              );
+                                            }).toList();
+                                          },
+                                        ),
+                                      ),
+                                      gridData: FlGridData(
+                                        show: true,
+                                        drawVerticalLine: false,
+                                        getDrawingHorizontalLine: (value) =>
+                                            FlLine(
+                                              color: theme.colorScheme.onSurface
+                                                  .withValues(alpha: 0.2),
+                                              strokeWidth: 1.5,
+                                              dashArray: [4, 4],
+                                            ),
+                                      ),
+                                      titlesData: FlTitlesData(
+                                        topTitles: const AxisTitles(
+                                          sideTitles: SideTitles(
+                                            showTitles: false,
+                                          ),
+                                        ),
+                                        rightTitles: const AxisTitles(
+                                          sideTitles: SideTitles(
+                                            showTitles: false,
+                                          ),
+                                        ),
+                                        leftTitles: AxisTitles(
+                                          sideTitles: SideTitles(
+                                            showTitles: true,
+                                            reservedSize: 36,
+                                            getTitlesWidget: (value, meta) {
+                                              if (value != value.toInt()) {
+                                                return const SizedBox.shrink();
+                                              }
+                                              return Text(
+                                                value.toInt().toString(),
+                                                style: const TextStyle(
+                                                  fontSize: 10,
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                        bottomTitles: AxisTitles(
+                                          sideTitles: SideTitles(
+                                            showTitles: true,
+                                            reservedSize: 22,
+                                            interval: 1,
+                                            getTitlesWidget: (value, meta) =>
+                                                _buildBottomTitle(
+                                                  value,
+                                                  meta,
+                                                  range,
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                      borderData: FlBorderData(show: false),
+                                      lineBarsData: [
+                                        LineChartBarData(
+                                          spots: spots,
+                                          isCurved: false,
+                                          color: theme.colorScheme.primary,
+                                          barWidth: 3,
+                                          isStrokeCapRound: true,
+                                          dotData: const FlDotData(show: false),
+                                          belowBarData: BarAreaData(
+                                            show: true,
+                                            color: theme.colorScheme.primary
+                                                .withValues(alpha: 0.2),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
                           );
-                        },
-                      ),
+                        } else {
+                          return Column(
+                            children: [
+                              Text(
+                                'Expenses (Bar - $filterLabel)',
+                                style: theme.textTheme.titleMedium,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              const SizedBox(height: 16),
+                              Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.only(
+                                    right: 16.0,
+                                    top: 16.0,
+                                  ),
+                                  child: BarChart(
+                                    BarChartData(
+                                      barTouchData: BarTouchData(
+                                        touchTooltipData: BarTouchTooltipData(
+                                          getTooltipColor: (group) => theme
+                                              .colorScheme
+                                              .surfaceContainerHighest,
+                                          getTooltipItem:
+                                              (
+                                                group,
+                                                groupIndex,
+                                                rod,
+                                                rodIndex,
+                                              ) {
+                                                final int i = group.x;
+                                                final dateLabel =
+                                                    _formatTooltipDate(
+                                                      i,
+                                                      range,
+                                                    );
+                                                return BarTooltipItem(
+                                                  '$dateLabel\n$currency${rod.toY.toStringAsFixed(2)}',
+                                                  TextStyle(
+                                                    color: theme
+                                                        .colorScheme
+                                                        .onSurface,
+                                                    fontWeight: FontWeight.bold,
+                                                  ),
+                                                );
+                                              },
+                                        ),
+                                      ),
+                                      gridData: FlGridData(
+                                        show: true,
+                                        drawVerticalLine: false,
+                                        getDrawingHorizontalLine: (value) =>
+                                            FlLine(
+                                              color: theme.colorScheme.onSurface
+                                                  .withValues(alpha: 0.2),
+                                              strokeWidth: 1.5,
+                                              dashArray: [4, 4],
+                                            ),
+                                      ),
+                                      titlesData: FlTitlesData(
+                                        topTitles: const AxisTitles(
+                                          sideTitles: SideTitles(
+                                            showTitles: false,
+                                          ),
+                                        ),
+                                        rightTitles: const AxisTitles(
+                                          sideTitles: SideTitles(
+                                            showTitles: false,
+                                          ),
+                                        ),
+                                        leftTitles: AxisTitles(
+                                          sideTitles: SideTitles(
+                                            showTitles: true,
+                                            reservedSize: 36,
+                                            getTitlesWidget: (value, meta) {
+                                              if (value != value.toInt()) {
+                                                return const SizedBox.shrink();
+                                              }
+                                              return Text(
+                                                value.toInt().toString(),
+                                                style: const TextStyle(
+                                                  fontSize: 10,
+                                                ),
+                                              );
+                                            },
+                                          ),
+                                        ),
+                                        bottomTitles: AxisTitles(
+                                          sideTitles: SideTitles(
+                                            showTitles: true,
+                                            reservedSize: 22,
+                                            interval: 1,
+                                            getTitlesWidget: (value, meta) =>
+                                                _buildBottomTitle(
+                                                  value,
+                                                  meta,
+                                                  range,
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                      borderData: FlBorderData(show: false),
+                                      barGroups: spots
+                                          .map(
+                                            (spot) => BarChartGroupData(
+                                              x: spot.x.toInt(),
+                                              barRods: [
+                                                BarChartRodData(
+                                                  toY: spot.y,
+                                                  color:
+                                                      theme.colorScheme.primary,
+                                                  width: _barWidthFor(
+                                                    bucketCount,
+                                                  ),
+                                                  borderRadius:
+                                                      const BorderRadius.vertical(
+                                                        top: Radius.circular(4),
+                                                      ),
+                                                ),
+                                              ],
+                                            ),
+                                          )
+                                          .toList(),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        }
+                      },
                     ),
-                    Expanded(
-                      child: GestureDetector(
-                        behavior: HitTestBehavior.translucent,
-                        onTap: () {
-                          _chartPageController.nextPage(
-                            duration: const Duration(milliseconds: 150),
-                            curve: Curves.easeOut,
-                          );
-                        },
-                      ),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            onTap: () {
+                              _chartPageController.previousPage(
+                                duration: const Duration(milliseconds: 150),
+                                curve: Curves.easeOut,
+                              );
+                            },
+                          ),
+                        ),
+                        Expanded(
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.translucent,
+                            onTap: () {
+                              _chartPageController.nextPage(
+                                duration: const Duration(milliseconds: 150),
+                                curve: Curves.easeOut,
+                              );
+                            },
+                          ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-            ],
-          ),
         ),
 
         const SizedBox(height: 24),
