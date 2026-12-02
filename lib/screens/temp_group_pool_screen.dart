@@ -1025,7 +1025,7 @@ class _TempGroupPoolScreenState extends State<TempGroupPoolScreen>
                             Row(
                               children: [
                                 Icon(
-                                  Icons.person_outline_rounded,
+                                  Icons.person_pin_rounded,
                                   size: 14,
                                   color: theme.colorScheme.secondary,
                                 ),

@@ -125,7 +125,7 @@ class _PatchUpdateDialogState extends State<_PatchUpdateDialog> {
         if (isReadyToRestart)
           FilledButton.icon(
             onPressed: _isRestarting ? null : _restartNow,
-            icon: const Icon(Icons.refresh, size: 18),
+            icon: const Icon(Icons.autorenew, size: 18),
             label: const Text('Restart Now'),
           )
         else

@@ -443,7 +443,7 @@ class _MainTabState extends State<MainTab> {
             trailing: widget.onAddAccount != null
                 ? TextButton.icon(
                     onPressed: widget.onAddAccount,
-                    icon: const Icon(Icons.add_rounded, size: 16),
+                    icon: const Icon(Icons.add, size: 16),
                     label: const Text('Add Account'),
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
@@ -543,7 +543,7 @@ class _MainTabState extends State<MainTab> {
                       if (widget.onEditAccount != null) ...[
                         const SizedBox(width: 6),
                         Icon(
-                          Icons.chevron_right_rounded,
+                          Icons.chevron_right,
                           size: 18,
                           color: theme.colorScheme.secondary,
                         ),
@@ -562,7 +562,7 @@ class _MainTabState extends State<MainTab> {
             trailing: widget.onAddCategory != null
                 ? TextButton.icon(
                     onPressed: widget.onAddCategory,
-                    icon: const Icon(Icons.add_rounded, size: 16),
+                    icon: const Icon(Icons.add, size: 16),
                     label: const Text('Add Category'),
                     style: TextButton.styleFrom(
                       visualDensity: VisualDensity.compact,
@@ -639,7 +639,7 @@ class _MainTabState extends State<MainTab> {
                                   const SizedBox(width: 6),
                                 ],
                                 Icon(
-                                  Icons.chevron_right_rounded,
+                                  Icons.chevron_right,
                                   size: 18,
                                   color: theme.colorScheme.secondary.withValues(
                                     alpha: 0.6,
@@ -729,7 +729,7 @@ class _MainTabState extends State<MainTab> {
                     children: [
                       FlatIconBadge(
                         icon: isTransfer
-                            ? Icons.swap_horiz_rounded
+                            ? Icons.swap_horiz
                             : (isInc
                                   ? Icons.keyboard_arrow_down_rounded
                                   : Icons.keyboard_arrow_up_rounded),

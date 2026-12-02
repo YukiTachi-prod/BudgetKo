@@ -181,7 +181,7 @@ class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
               children: [
                 IconButton(
                   icon: Icon(
-                    Icons.tune_rounded,
+                    Icons.settings_rounded,
                     size: 20,
                     color: _showSectionFilter
                         ? theme.colorScheme.primary
@@ -279,7 +279,14 @@ class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
                         const SizedBox(width: 8),
                         IconButton(
                           key: const Key('analytics_custom_days_decrement'),
-                          icon: const Icon(Icons.remove_rounded, size: 18),
+                          icon: const Text(
+                            '-',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              height: 1.0,
+                            ),
+                          ),
                           style: IconButton.styleFrom(
                             backgroundColor: AppTheme.surfaceSubtle(context),
                             visualDensity: VisualDensity.compact,
@@ -330,7 +337,7 @@ class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
                         const SizedBox(width: 6),
                         IconButton(
                           key: const Key('analytics_custom_days_increment'),
-                          icon: const Icon(Icons.add_rounded, size: 18),
+                          icon: const Icon(Icons.add, size: 18),
                           style: IconButton.styleFrom(
                             backgroundColor: AppTheme.surfaceSubtle(context),
                             visualDensity: VisualDensity.compact,
@@ -359,7 +366,7 @@ class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
                     ? Row(
                         children: [
                           Icon(
-                            Icons.info_outline_rounded,
+                            Icons.notes_rounded,
                             size: 18,
                             color: theme.colorScheme.secondary,
                           ),
@@ -523,7 +530,7 @@ class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
                     Row(
                       children: [
                         FlatIconBadge(
-                          icon: Icons.money_off_rounded,
+                          icon: Icons.money_off,
                           color: expenseColor,
                           size: 36,
                           iconSize: 18,
@@ -620,7 +627,7 @@ class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
                     Row(
                       children: [
                         FlatIconBadge(
-                          icon: Icons.autorenew_rounded,
+                          icon: Icons.autorenew,
                           color: transferColor,
                           size: 36,
                           iconSize: 18,
@@ -752,7 +759,7 @@ class _DatePickerPill extends StatelessWidget {
                 ),
               ),
               Icon(
-                Icons.calendar_today_rounded,
+                Icons.keyboard_arrow_down_rounded,
                 size: 16,
                 color: theme.colorScheme.secondary,
               ),

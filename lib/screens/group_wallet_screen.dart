@@ -1098,7 +1098,7 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.cloud_outlined,
+                  Icons.cloud,
                   size: 15,
                   color: provider.isConnected && provider.isTablesReady
                       ? AppTheme.incomeColor(theme.brightness)
@@ -1536,7 +1536,7 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
       ),
       child: Row(
         children: [
-          Icon(Icons.warning_amber_rounded, size: 18, color: errorColor),
+          Icon(Icons.error, size: 18, color: errorColor),
           const SizedBox(width: 10),
           Expanded(
             child: Column(

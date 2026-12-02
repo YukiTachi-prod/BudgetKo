@@ -595,7 +595,7 @@ class _BudgetScreenState extends State<BudgetScreen>
           actions: [
             const NotificationBell(),
             IconButton(
-              icon: const Icon(Icons.settings_outlined, size: 20),
+              icon: const Icon(Icons.settings_rounded, size: 20),
               onPressed: () {
                 Navigator.push(
                   context,
@@ -643,7 +643,7 @@ class _BudgetScreenState extends State<BudgetScreen>
               MaterialPageRoute(builder: (_) => const TransactionEntryScreen()),
             );
           },
-          icon: const Icon(Icons.add_rounded, size: 20),
+          icon: const Icon(Icons.add, size: 20),
           label: const Text('Add Transaction'),
         ),
       ),

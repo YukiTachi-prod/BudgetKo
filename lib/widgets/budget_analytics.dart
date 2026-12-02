@@ -1116,7 +1116,7 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
-                  Icons.touch_app_outlined,
+                  Icons.touch_app,
                   size: 14,
                   color: theme.colorScheme.secondary,
                 ),

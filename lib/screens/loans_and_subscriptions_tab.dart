@@ -552,7 +552,7 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
             children: [
               FlatIconBadge(
                 icon: loan.isPaid
-                    ? Icons.check_rounded
+                    ? Icons.check
                     : (isOutgoing
                           ? Icons.keyboard_arrow_down_rounded
                           : Icons.keyboard_arrow_up_rounded),
@@ -666,7 +666,7 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
           FlatSectionHeader(
             title: 'Incoming Loans',
             trailing: IconButton(
-              icon: Icon(Icons.add_rounded, color: theme.colorScheme.primary),
+              icon: Icon(Icons.add, color: theme.colorScheme.primary),
               style: IconButton.styleFrom(
                 backgroundColor: theme.colorScheme.primaryContainer,
               ),
@@ -686,7 +686,7 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
           FlatSectionHeader(
             title: 'Outgoing Loans',
             trailing: IconButton(
-              icon: Icon(Icons.add_rounded, color: theme.colorScheme.primary),
+              icon: Icon(Icons.add, color: theme.colorScheme.primary),
               style: IconButton.styleFrom(
                 backgroundColor: theme.colorScheme.primaryContainer,
               ),
@@ -707,7 +707,7 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
           FlatSectionHeader(
             title: 'Subscriptions & Bills',
             trailing: IconButton(
-              icon: Icon(Icons.add_rounded, color: theme.colorScheme.primary),
+              icon: Icon(Icons.add, color: theme.colorScheme.primary),
               style: IconButton.styleFrom(
                 backgroundColor: theme.colorScheme.primaryContainer,
               ),
@@ -755,8 +755,8 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                     children: [
                       FlatIconBadge(
                         icon: isPaid
-                            ? Icons.check_rounded
-                            : Icons.autorenew_rounded,
+                            ? Icons.check
+                            : Icons.autorenew,
                         color: isPaid ? incomeColor : transferColor,
                       ),
                       const SizedBox(width: 12),

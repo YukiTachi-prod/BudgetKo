@@ -486,7 +486,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Divider(indent: 16, endIndent: 16),
                 ListTile(
                   leading: FlatIconBadge(
-                    icon: Icons.file_download_outlined,
+                    icon: Icons.file_download,
                     color: theme.colorScheme.primary,
                   ),
                   title: const Text('Export to CSV'),
@@ -560,7 +560,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: ListTile(
               leading: FlatIconBadge(
-                icon: Icons.delete_forever_outlined,
+                icon: Icons.delete_outline,
                 color: theme.colorScheme.error,
               ),
               title: Text(

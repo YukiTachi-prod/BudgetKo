@@ -44,7 +44,7 @@ class NotificationDrawer extends StatelessWidget {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           FlatIconBadge(
-                            icon: Icons.notifications_none_rounded,
+                            icon: Icons.notifications,
                             color: theme.colorScheme.secondary,
                             size: 48,
                             iconSize: 24,
@@ -201,7 +201,7 @@ class NotificationDrawer extends StatelessWidget {
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(Icons.close_rounded, size: 16),
+                                icon: const Icon(Icons.close, size: 16),
                                 tooltip: 'Close notification',
                                 visualDensity: VisualDensity.compact,
                                 onPressed: () {

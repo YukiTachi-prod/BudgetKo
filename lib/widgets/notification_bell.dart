@@ -19,7 +19,7 @@ class NotificationBell extends StatelessWidget {
           alignment: Alignment.center,
           children: [
             IconButton(
-              icon: const Icon(Icons.notifications_outlined, size: 21),
+              icon: const Icon(Icons.notifications_rounded, size: 21),
               onPressed: () {
                 provider.checkLedgerWarnings(context.read<LedgerProvider>());
                 try {

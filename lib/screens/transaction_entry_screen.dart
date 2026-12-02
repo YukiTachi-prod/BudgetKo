@@ -233,7 +233,7 @@ class _TransactionEntryScreenState extends State<TransactionEntryScreen> {
             ? [
                 IconButton(
                   icon: Icon(
-                    Icons.delete_outline_rounded,
+                    Icons.delete_outline,
                     color: theme.colorScheme.error,
                   ),
                   onPressed: () async {
