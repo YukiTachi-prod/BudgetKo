@@ -32,6 +32,7 @@ class _BudgetScreenState extends State<BudgetScreen>
   late final UpdateService _updateService;
   bool _isCheckingPatch = false;
   bool _isPatchDialogVisible = false;
+  String? _dismissedPatchPromptKey;
 
   @override
   void initState() {
@@ -64,6 +65,9 @@ class _BudgetScreenState extends State<BudgetScreen>
       if (!mounted || _isPatchDialogVisible) return;
       if (result.status == UpdateStatus.patchAvailable ||
           result.status == UpdateStatus.restartRequired) {
+        final promptKey =
+            '${result.status.name}_${result.currentPatchNumber ?? 0}_${result.nextPatchNumber ?? 0}';
+        if (_dismissedPatchPromptKey == promptKey) return;
         _isPatchDialogVisible = true;
         try {
           await showPatchUpdateDialog(
@@ -71,6 +75,7 @@ class _BudgetScreenState extends State<BudgetScreen>
             updateService: _updateService,
             initialResult: result,
           );
+          _dismissedPatchPromptKey = promptKey;
         } finally {
           _isPatchDialogVisible = false;
         }

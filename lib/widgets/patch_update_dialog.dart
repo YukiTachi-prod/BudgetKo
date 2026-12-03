@@ -33,6 +33,7 @@ class _PatchUpdateDialog extends StatefulWidget {
 
 class _PatchUpdateDialogState extends State<_PatchUpdateDialog> {
   late UpdateStatus _status;
+  int? _nextPatchNumber;
   bool _isDownloading = false;
   bool _isRestarting = false;
   String? _errorMessage;
@@ -41,6 +42,7 @@ class _PatchUpdateDialogState extends State<_PatchUpdateDialog> {
   void initState() {
     super.initState();
     _status = widget.initialResult.status;
+    _nextPatchNumber = widget.initialResult.nextPatchNumber;
   }
 
   Future<void> _downloadPatch() async {
@@ -57,7 +59,10 @@ class _PatchUpdateDialogState extends State<_PatchUpdateDialog> {
       setState(() {
         _isDownloading = false;
         _status = UpdateStatus.restartRequired;
+        _nextPatchNumber = result.nextPatchNumber;
       });
+    } else if (result.status == UpdateStatus.upToDate) {
+      Navigator.of(context).pop();
     } else {
       setState(() {
         _isDownloading = false;
@@ -69,13 +74,22 @@ class _PatchUpdateDialogState extends State<_PatchUpdateDialog> {
   Future<void> _restartNow() async {
     if (_isRestarting) return;
     setState(() => _isRestarting = true);
-    await widget.updateService.restartApp();
+    try {
+      await widget.updateService.restartApp();
+    } finally {
+      if (mounted) {
+        setState(() => _isRestarting = false);
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final isReadyToRestart = _status == UpdateStatus.restartRequired;
     final theme = Theme.of(context);
+    final readyMessage = _nextPatchNumber != null
+        ? 'Patch #$_nextPatchNumber has been downloaded. Restart BudgetKo to apply it (if the app closes, reopen it).'
+        : 'A new update patch has been downloaded. Restart BudgetKo to apply it (if the app closes, reopen it).';
 
     return AlertDialog(
       title: Text(
@@ -87,7 +101,7 @@ class _PatchUpdateDialogState extends State<_PatchUpdateDialog> {
         children: [
           Text(
             isReadyToRestart
-                ? 'A new update patch has been downloaded. Restart BudgetKo now to apply it.'
+                ? readyMessage
                 : 'A new update patch is available for BudgetKo. Download it now and restart to apply.',
           ),
           if (_isDownloading) ...[

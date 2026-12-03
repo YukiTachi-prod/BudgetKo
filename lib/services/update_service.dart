@@ -18,6 +18,7 @@ class UpdateCheckResult {
   final UpdateStatus status;
   final String currentVersion;
   final int? currentPatchNumber;
+  final int? nextPatchNumber;
   final String? latestVersion;
   final String? releaseName;
   final String? releaseNotes;
@@ -30,6 +31,7 @@ class UpdateCheckResult {
     required this.status,
     required this.currentVersion,
     this.currentPatchNumber,
+    this.nextPatchNumber,
     this.latestVersion,
     this.releaseName,
     this.releaseNotes,
@@ -52,6 +54,8 @@ class UpdateHttpResponse {
 typedef UpdateHttpFetcher = Future<UpdateHttpResponse> Function(Uri uri);
 typedef CurrentVersionReader = Future<String> Function();
 typedef AppRestarter = Future<void> Function();
+typedef ProcessExiter = void Function(int code);
+typedef DelayFn = Future<void> Function(Duration duration);
 
 class UpdateService {
   static const String repoOwner = 'YukiTachi-prod';
@@ -59,6 +63,8 @@ class UpdateService {
   static const MethodChannel _restartChannel = MethodChannel(
     'com.example.tasker/app_restart',
   );
+  static const Duration defaultPatchPollInterval = Duration(seconds: 1);
+  static const int defaultMaxPatchPollAttempts = 30;
 
   static Uri get latestReleaseUri => Uri.https(
     'api.github.com',
@@ -68,30 +74,65 @@ class UpdateService {
   final UpdateHttpFetcher _httpFetcher;
   final CurrentVersionReader _versionReader;
   final shorebird.ShorebirdUpdater _shorebirdUpdater;
-  final AppRestarter _appRestarter;
+  final AppRestarter? _customAppRestarter;
+  final ProcessExiter _processExit;
+  final bool _isAndroid;
+  final Duration _patchPollInterval;
+  final int _maxPatchPollAttempts;
+  final DelayFn _delay;
 
   UpdateService({
     UpdateHttpFetcher? httpFetcher,
     CurrentVersionReader? versionReader,
     shorebird.ShorebirdUpdater? shorebirdUpdater,
     AppRestarter? appRestarter,
+    ProcessExiter? processExit,
+    bool? isAndroid,
+    Duration? patchPollInterval,
+    int? maxPatchPollAttempts,
+    DelayFn? delay,
   }) : _httpFetcher = httpFetcher ?? _defaultHttpFetch,
        _versionReader = versionReader ?? _defaultReadVersion,
        _shorebirdUpdater = shorebirdUpdater ?? shorebird.ShorebirdUpdater(),
-       _appRestarter = appRestarter ?? _defaultRestartApp;
+       _customAppRestarter = appRestarter,
+       _processExit = processExit ?? exit,
+       _isAndroid = isAndroid ?? Platform.isAndroid,
+       _patchPollInterval = patchPollInterval ?? defaultPatchPollInterval,
+       _maxPatchPollAttempts =
+           maxPatchPollAttempts ?? defaultMaxPatchPollAttempts,
+       _delay = delay ?? Future<void>.delayed;
 
-  static Future<void> _defaultRestartApp() async {
+  Future<void> _defaultRestartApp() async {
     try {
       await _restartChannel.invokeMethod<void>('restartApp');
+      return;
     } on MissingPluginException {
-      await SystemNavigator.pop();
+      // The v1.1.1 base APK doesn't include a native MainActivity restart
+      // MethodChannel, and Shorebird cannot patch Kotlin. Fall through to
+      // terminate the OS process so reopening performs a cold start and loads
+      // the downloaded patch.
     } catch (_) {
-      await SystemNavigator.pop();
+      // Fall through to terminate the OS process cleanly.
+    }
+
+    try {
+      await SystemNavigator.pop().timeout(
+        const Duration(milliseconds: 300),
+        onTimeout: () {},
+      );
+    } catch (_) {}
+
+    // On Android, SystemNavigator.pop() only calls Activity.finish() and leaves
+    // the Linux process alive in memory, so Shorebird never reloads the patch
+    // on reopen. Terminating the process ensures the next launch is a cold start.
+    if (_isAndroid) {
+      _processExit(0);
     }
   }
 
   /// Restarts the app process so a downloaded Shorebird patch takes effect.
-  Future<void> restartApp() => _appRestarter();
+  Future<void> restartApp() =>
+      _customAppRestarter != null ? _customAppRestarter() : _defaultRestartApp();
 
   static Future<String> _defaultReadVersion() async {
     final info = await PackageInfo.fromPlatform();
@@ -133,6 +174,16 @@ class UpdateService {
     }
   }
 
+  Future<int?> getNextPatchNumber() async {
+    if (!_shorebirdUpdater.isAvailable) return null;
+    try {
+      final patch = await _shorebirdUpdater.readNextPatch();
+      return patch?.number;
+    } catch (_) {
+      return null;
+    }
+  }
+
   /// Lightweight startup check that only queries Shorebird for OTA diff patches
   /// (avoids hitting GitHub Releases API rate limits on every app launch).
   Future<UpdateCheckResult> checkForPatchOnly() async {
@@ -153,10 +204,12 @@ class UpdateService {
     try {
       final patchStatus = await _shorebirdUpdater.checkForUpdate();
       if (patchStatus == shorebird.UpdateStatus.restartRequired) {
+        final nextPatch = await getNextPatchNumber();
         return UpdateCheckResult(
           status: UpdateStatus.restartRequired,
           currentVersion: currentVersion,
           currentPatchNumber: currentPatch,
+          nextPatchNumber: nextPatch,
         );
       }
       if (patchStatus == shorebird.UpdateStatus.outdated) {
@@ -182,12 +235,67 @@ class UpdateService {
     } catch (_) {}
     final currentPatch = await getCurrentPatchNumber();
 
-    try {
-      await _shorebirdUpdater.update();
+    if (!_shorebirdUpdater.isAvailable) {
       return UpdateCheckResult(
-        status: UpdateStatus.restartRequired,
+        status: UpdateStatus.error,
         currentVersion: currentVersion,
         currentPatchNumber: currentPatch,
+        errorMessage: 'Patch updates are unavailable in this build.',
+      );
+    }
+
+    try {
+      for (var attempt = 0; attempt < _maxPatchPollAttempts; attempt++) {
+        await _shorebirdUpdater.update();
+
+        // Verify that a patch actually landed on disk. With Shorebird's
+        // background auto_update enabled, update() can return immediately with
+        // SHOREBIRD_UPDATE_IN_PROGRESS without throwing while the background
+        // download is still running, or SHOREBIRD_NO_UPDATE if already current.
+        final nextPatch = await getNextPatchNumber();
+        if (nextPatch != currentPatch) {
+          return UpdateCheckResult(
+            status: UpdateStatus.restartRequired,
+            currentVersion: currentVersion,
+            currentPatchNumber: currentPatch,
+            nextPatchNumber: nextPatch,
+          );
+        }
+
+        final status = await _shorebirdUpdater.checkForUpdate();
+        if (status == shorebird.UpdateStatus.restartRequired) {
+          final verifiedNextPatch = await getNextPatchNumber();
+          return UpdateCheckResult(
+            status: UpdateStatus.restartRequired,
+            currentVersion: currentVersion,
+            currentPatchNumber: currentPatch,
+            nextPatchNumber: verifiedNextPatch,
+          );
+        }
+
+        if (status == shorebird.UpdateStatus.upToDate) {
+          return UpdateCheckResult(
+            status: UpdateStatus.upToDate,
+            currentVersion: currentVersion,
+            currentPatchNumber: currentPatch,
+            nextPatchNumber: nextPatch,
+          );
+        }
+
+        if (status != shorebird.UpdateStatus.outdated ||
+            attempt + 1 >= _maxPatchPollAttempts) {
+          break;
+        }
+
+        await _delay(_patchPollInterval);
+      }
+
+      return UpdateCheckResult(
+        status: UpdateStatus.error,
+        currentVersion: currentVersion,
+        currentPatchNumber: currentPatch,
+        errorMessage:
+            'Patch download did not finish yet. Please check your connection and tap Retry.',
       );
     } on shorebird.UpdateException catch (e) {
       return UpdateCheckResult(
@@ -218,10 +326,12 @@ class UpdateService {
       try {
         final patchStatus = await _shorebirdUpdater.checkForUpdate();
         if (patchStatus == shorebird.UpdateStatus.restartRequired) {
+          final nextPatch = await getNextPatchNumber();
           return UpdateCheckResult(
             status: UpdateStatus.restartRequired,
             currentVersion: currentVersion,
             currentPatchNumber: currentPatch,
+            nextPatchNumber: nextPatch,
           );
         }
         if (patchStatus == shorebird.UpdateStatus.outdated) {

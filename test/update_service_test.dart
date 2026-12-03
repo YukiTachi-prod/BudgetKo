@@ -13,15 +13,23 @@ import 'package:tasker/widgets/patch_update_dialog.dart';
 class _FakeShorebirdUpdater implements shorebird.ShorebirdUpdater {
   @override
   final bool isAvailable;
-  final shorebird.UpdateStatus statusToReturn;
+  shorebird.UpdateStatus statusToReturn;
   final shorebird.Patch? currentPatch;
-  bool updateCalled = false;
+  shorebird.Patch? nextPatch;
+  final int installOnAttempt;
+  final bool simulateNoUpdate;
+  int updateCallCount = 0;
+
+  bool get updateCalled => updateCallCount > 0;
 
   _FakeShorebirdUpdater({
     required this.isAvailable,
     this.statusToReturn = shorebird.UpdateStatus.upToDate,
     this.currentPatch,
-  });
+    shorebird.Patch? nextPatch,
+    this.installOnAttempt = 1,
+    this.simulateNoUpdate = false,
+  }) : nextPatch = nextPatch ?? currentPatch;
 
   @override
   Future<shorebird.UpdateStatus> checkForUpdate({
@@ -32,11 +40,20 @@ class _FakeShorebirdUpdater implements shorebird.ShorebirdUpdater {
   Future<shorebird.Patch?> readCurrentPatch() async => currentPatch;
 
   @override
-  Future<shorebird.Patch?> readNextPatch() async => currentPatch;
+  Future<shorebird.Patch?> readNextPatch() async => nextPatch;
 
   @override
   Future<void> update({shorebird.UpdateTrack? track}) async {
-    updateCalled = true;
+    updateCallCount++;
+    if (simulateNoUpdate) {
+      statusToReturn = shorebird.UpdateStatus.upToDate;
+      return;
+    }
+    if (installOnAttempt > 0 && updateCallCount >= installOnAttempt) {
+      final nextNum = (currentPatch?.number ?? 0) + 1;
+      nextPatch = shorebird.Patch(number: nextNum);
+      statusToReturn = shorebird.UpdateStatus.restartRequired;
+    }
   }
 }
 
@@ -365,7 +382,7 @@ void main() {
     ) async {
       var restarted = false;
       final service = UpdateService(
-        versionReader: () async => '1.1.2+4',
+        versionReader: () async => '1.1.1+3',
         shorebirdUpdater: _FakeShorebirdUpdater(
           isAvailable: true,
           statusToReturn: shorebird.UpdateStatus.restartRequired,
@@ -385,7 +402,7 @@ void main() {
                   updateService: service,
                   initialResult: const UpdateCheckResult(
                     status: UpdateStatus.restartRequired,
-                    currentVersion: '1.1.2+4',
+                    currentVersion: '1.1.1+3',
                   ),
                 ),
                 child: const Text('Open'),
@@ -406,5 +423,98 @@ void main() {
       await tester.pumpAndSettle();
       expect(restarted, isTrue);
     });
+
+    test(
+      'downloadPatch waits for background auto-update when update() returns early',
+      () async {
+        final fakeShorebird = _FakeShorebirdUpdater(
+          isAvailable: true,
+          statusToReturn: shorebird.UpdateStatus.outdated,
+          currentPatch: const shorebird.Patch(number: 1),
+          installOnAttempt: 3,
+        );
+
+        final service = UpdateService(
+          versionReader: () async => '1.1.1+3',
+          shorebirdUpdater: fakeShorebird,
+          patchPollInterval: Duration.zero,
+          maxPatchPollAttempts: 5,
+          delay: (_) async {},
+        );
+
+        final result = await service.downloadPatch();
+
+        expect(fakeShorebird.updateCallCount, 3);
+        expect(result.status, UpdateStatus.restartRequired);
+        expect(result.currentPatchNumber, 1);
+        expect(result.nextPatchNumber, 2);
+      },
+    );
+
+    test(
+      'downloadPatch returns error instead of false restartRequired if patch never finishes',
+      () async {
+        final fakeShorebird = _FakeShorebirdUpdater(
+          isAvailable: true,
+          statusToReturn: shorebird.UpdateStatus.outdated,
+          currentPatch: const shorebird.Patch(number: 1),
+          installOnAttempt: 0,
+        );
+
+        final service = UpdateService(
+          versionReader: () async => '1.1.1+3',
+          shorebirdUpdater: fakeShorebird,
+          patchPollInterval: Duration.zero,
+          maxPatchPollAttempts: 3,
+          delay: (_) async {},
+        );
+
+        final result = await service.downloadPatch();
+
+        expect(fakeShorebird.updateCallCount, 3);
+        expect(result.status, UpdateStatus.error);
+        expect(result.errorMessage, contains('did not finish'));
+      },
+    );
+
+    test(
+      'downloadPatch returns upToDate when Shorebird reports no update needed',
+      () async {
+        final fakeShorebird = _FakeShorebirdUpdater(
+          isAvailable: true,
+          statusToReturn: shorebird.UpdateStatus.outdated,
+          currentPatch: const shorebird.Patch(number: 2),
+          simulateNoUpdate: true,
+        );
+
+        final service = UpdateService(
+          versionReader: () async => '1.1.1+3',
+          shorebirdUpdater: fakeShorebird,
+          patchPollInterval: Duration.zero,
+          delay: (_) async {},
+        );
+
+        final result = await service.downloadPatch();
+
+        expect(result.status, UpdateStatus.upToDate);
+        expect(result.currentPatchNumber, 2);
+      },
+    );
+
+    test(
+      'default restartApp terminates Android process when native channel is missing',
+      () async {
+        int? exitCode;
+        final service = UpdateService(
+          versionReader: () async => '1.1.1+3',
+          isAndroid: true,
+          processExit: (code) => exitCode = code,
+        );
+
+        await service.restartApp();
+
+        expect(exitCode, 0);
+      },
+    );
   });
 }
