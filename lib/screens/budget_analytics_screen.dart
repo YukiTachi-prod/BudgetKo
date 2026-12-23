@@ -183,7 +183,7 @@ class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
               children: [
                 IconButton(
                   icon: Icon(
-                    Icons.settings_rounded,
+                    Icons.menu_rounded,
                     size: 20,
                     color: _showSectionFilter
                         ? theme.colorScheme.primary

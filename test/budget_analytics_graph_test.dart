@@ -445,6 +445,21 @@ void main() {
     }
 
     testWidgets(
+      'Section visibility toggle uses 3-line menu icon instead of settings icon',
+      (tester) async {
+        await pumpTab(tester);
+
+        expect(find.byIcon(Icons.settings_rounded), findsNothing);
+        expect(find.byIcon(Icons.menu_rounded), findsOneWidget);
+
+        await tester.tap(find.byIcon(Icons.menu_rounded));
+        await tester.pumpAndSettle();
+
+        expect(find.text('VISIBLE SECTIONS'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
       'Last X Days allows changing day count and updates chart title',
       (tester) async {
         await pumpTab(tester);
