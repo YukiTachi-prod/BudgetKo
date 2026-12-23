@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'providers/settings_provider.dart';
@@ -8,9 +9,9 @@ import 'providers/ledger_provider.dart';
 import 'theme/app_theme.dart';
 import 'screens/budget_screen.dart';
 import 'providers/notification_provider.dart';
-
 import 'providers/group_wallet_provider.dart';
 import 'providers/temp_group_pool_provider.dart';
+import 'utils/debug_data_seeder.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,6 +32,14 @@ void main() async {
     groupWalletProvider.preload(),
     tempGroupPoolProvider.preload(),
   ]);
+
+  if (kDebugMode) {
+    await DebugDataSeeder.seedIfEmpty(
+      db: budgetDb,
+      ledgerProvider: ledgerProvider,
+      tempGroupPoolProvider: tempGroupPoolProvider,
+    );
+  }
 
   notificationProvider.checkLedgerWarnings(ledgerProvider);
   unawaited(notificationProvider.checkForPatchUpdate());
