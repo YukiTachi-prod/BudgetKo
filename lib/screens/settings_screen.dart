@@ -11,13 +11,15 @@ import '../providers/temp_group_pool_provider.dart';
 import '../services/export_service.dart';
 import '../services/update_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/csv_export_dialog.dart';
 import '../widgets/flat_components.dart';
 import '../widgets/patch_update_dialog.dart';
 
 class SettingsScreen extends StatefulWidget {
   final UpdateService? updateService;
+  final DataExportService? exportService;
 
-  const SettingsScreen({super.key, this.updateService});
+  const SettingsScreen({super.key, this.updateService, this.exportService});
 
   @override
   State<SettingsScreen> createState() => _SettingsScreenState();
@@ -26,6 +28,7 @@ class SettingsScreen extends StatefulWidget {
 class _SettingsScreenState extends State<SettingsScreen> {
   late final UpdateService _updateService;
   bool _isCheckingUpdates = false;
+  bool _isExportingCsv = false;
   String? _currentVersion;
   int? _currentPatchNumber;
 
@@ -205,6 +208,44 @@ class _SettingsScreenState extends State<SettingsScreen> {
       return context.read<T>();
     } on ProviderNotFoundException {
       return null;
+    }
+  }
+
+  Future<void> _openCsvExportFlow() async {
+    if (_isExportingCsv) return;
+    final db = _maybeRead<BudgetDatabase>();
+    if (db == null) return;
+
+    final results = await Future.wait([
+      db.select(db.categories).get(),
+      db.select(db.transactions).get(),
+    ]);
+    if (!mounted) return;
+
+    final categories = results[0] as List<BudgetCategory>;
+    final transactions = results[1] as List<LedgerTransaction>;
+
+    final options = await showCsvExportDialog(
+      context: context,
+      categories: categories,
+      transactions: transactions,
+    );
+    if (options == null || !mounted) return;
+
+    setState(() => _isExportingCsv = true);
+    try {
+      final exportService = widget.exportService ?? DataExportService(db);
+      await exportService.exportLedgerToCsv(options: options);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to export CSV: $e')),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isExportingCsv = false);
+      }
     }
   }
 
@@ -491,28 +532,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                   title: const Text('Export to CSV'),
                   subtitle: const Text(
-                    'Export your accounts and ledger transactions',
+                    'Choose specific columns and categories to export',
                   ),
-                  trailing: OutlinedButton(
-                    onPressed: () async {
-                      final db = _maybeRead<BudgetDatabase>();
-                      if (db == null) return;
-                      await DataExportService(db).exportLedgerToCsv();
-                    },
-                    style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 8,
-                      ),
-                      minimumSize: const Size(0, 36),
-                    ),
-                    child: const Text('Export'),
-                  ),
-                  onTap: () async {
-                    final db = _maybeRead<BudgetDatabase>();
-                    if (db == null) return;
-                    await DataExportService(db).exportLedgerToCsv();
-                  },
+                  trailing: _isExportingCsv
+                      ? const SizedBox(
+                          width: 20,
+                          height: 20,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : OutlinedButton(
+                          onPressed: _openCsvExportFlow,
+                          style: OutlinedButton.styleFrom(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 14,
+                              vertical: 8,
+                            ),
+                            minimumSize: const Size(0, 36),
+                          ),
+                          child: const Text('Export'),
+                        ),
+                  onTap: _isExportingCsv ? null : _openCsvExportFlow,
                 ),
               ],
             ),
