@@ -23,6 +23,11 @@ String subscriptionDueStatus(DateTime dueDate, {DateTime? today}) {
 
 const List<String> billingCycleUnits = ['Days', 'Weeks', 'Months', 'Years'];
 
+final RegExp _billingCycleRegex = RegExp(
+  r'^every\s+(\d+)\s+(day|days|week|weeks|month|months|year|years)$',
+  caseSensitive: false,
+);
+
 /// Parses a stored billing cycle string (legacy `'Monthly'`, `'Weekly'`,
 /// `'Yearly'`, `'Daily'`, or custom `'Every 2 Weeks'`) into `(interval, unit)`.
 ({int interval, String unit}) parseBillingCycle(String billingCycle) {
@@ -38,10 +43,7 @@ const List<String> billingCycleUnits = ['Days', 'Weeks', 'Months', 'Years'];
       return (interval: 1, unit: 'Years');
   }
 
-  final match = RegExp(
-    r'^every\s+(\d+)\s+(day|days|week|weeks|month|months|year|years)$',
-    caseSensitive: false,
-  ).firstMatch(trimmed);
+  final match = _billingCycleRegex.firstMatch(trimmed);
 
   if (match != null) {
     final rawInterval = int.tryParse(match.group(1) ?? '1') ?? 1;

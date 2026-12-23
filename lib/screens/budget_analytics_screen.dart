@@ -20,6 +20,8 @@ class BudgetAnalyticsTab extends StatefulWidget {
 
 class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
   static const int _maxCustomDays = 36500;
+  static final DateFormat _shortMonthDayFormat = DateFormat('MMM d');
+  static final DateFormat _fullDateFormat = DateFormat('MMM d, y');
 
   AnalyticsFilterType _filterType = AnalyticsFilterType.last7Days;
   int _customDays = 14;
@@ -89,12 +91,12 @@ class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
 
   String _formatWindowSpan(AnalyticsDateRange range) {
     if (range.start == range.end) {
-      return DateFormat('MMM d, y').format(range.start);
+      return _fullDateFormat.format(range.start);
     }
     if (range.start.year == range.end.year) {
-      return '${DateFormat('MMM d').format(range.start)} – ${DateFormat('MMM d, y').format(range.end)}';
+      return '${_shortMonthDayFormat.format(range.start)} – ${_fullDateFormat.format(range.end)}';
     }
-    return '${DateFormat('MMM d, y').format(range.start)} – ${DateFormat('MMM d, y').format(range.end)}';
+    return '${_fullDateFormat.format(range.start)} – ${_fullDateFormat.format(range.end)}';
   }
 
   @override
@@ -133,27 +135,27 @@ class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
       }
     }
 
-    final activeLoansCount = provider.loans.where((l) => !l.isPaid).length;
-    final totalBorrowed = provider.loans.fold(0.0, (sum, l) => sum + l.amount);
-    final totalRemaining = provider.loans.fold(
-      0.0,
-      (sum, l) => sum + l.remainingAmount,
-    );
+    int activeLoansCount = 0;
+    double totalBorrowed = 0.0;
+    double totalRemaining = 0.0;
+    for (final loan in provider.loans) {
+      if (!loan.isPaid) activeLoansCount++;
+      totalBorrowed += loan.amount;
+      totalRemaining += loan.remainingAmount;
+    }
     final debtProgress = totalBorrowed > 0
         ? (totalBorrowed - totalRemaining) / totalBorrowed
         : 0.0;
 
-    final activeSubsCount = provider.subscriptions
-        .where((s) => s.isActive)
-        .length;
+    final activeSubs = provider.subscriptions.where((s) => s.isActive).toList();
+    final activeSubsCount = activeSubs.length;
     double monthlyCostSum = 0.0;
-    for (final sub in provider.subscriptions.where((s) => s.isActive)) {
+    for (final sub in activeSubs) {
       monthlyCostSum += monthlyEquivalentCost(sub.cost, sub.billingCycle);
     }
 
     Subscription? nextSub;
     final today = DateTime.now();
-    final activeSubs = provider.subscriptions.where((s) => s.isActive).toList();
     if (activeSubs.isNotEmpty) {
       final upcomingSubs = activeSubs
           .where((s) => calendarDaysUntil(s.nextBillingDate, from: today) >= 0)
@@ -713,6 +715,8 @@ class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
 }
 
 class _DatePickerPill extends StatelessWidget {
+  static final DateFormat _pillDateFormat = DateFormat('MMM d, y');
+
   final String label;
   final DateTime date;
   final VoidCallback onTap;
@@ -749,7 +753,7 @@ class _DatePickerPill extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      DateFormat('MMM d, y').format(date),
+                      _pillDateFormat.format(date),
                       style: theme.textTheme.bodyMedium?.copyWith(
                         fontWeight: FontWeight.w600,
                       ),

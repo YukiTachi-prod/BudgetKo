@@ -167,16 +167,6 @@ class AnalyticsDateFilter {
     }
   }
 
-  bool contains(
-    DateTime date, {
-    DateTime? now,
-    AnalyticsDateRange? dataWindow,
-  }) {
-    final range = resolveRange(now: now, dataWindow: dataWindow);
-    if (range == null) return false;
-    return range.contains(date);
-  }
-
   String label({DateTime? now, AnalyticsDateRange? dataWindow}) {
     switch (type) {
       case AnalyticsFilterType.today:

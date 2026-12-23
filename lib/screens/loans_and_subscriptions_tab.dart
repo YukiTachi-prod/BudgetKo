@@ -11,6 +11,9 @@ import '../utils/math_util.dart';
 import '../widgets/flat_components.dart';
 
 class LoansAndSubscriptionsTab extends StatelessWidget {
+  static final NumberFormat _amountFormat = NumberFormat('#,##0.00');
+  static final DateFormat _isoDateFormat = DateFormat('yyyy-MM-dd');
+
   const LoansAndSubscriptionsTab({super.key});
 
   void _showLoanDialog(
@@ -109,7 +112,7 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Due: ${DateFormat('yyyy-MM-dd').format(selectedDate)}',
+                          'Due: ${_isoDateFormat.format(selectedDate)}',
                           style: theme.textTheme.bodyMedium,
                         ),
                         TextButton(
@@ -402,7 +405,7 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Renewal: ${DateFormat('yyyy-MM-dd').format(selectedDate)}',
+                          'Renewal: ${_isoDateFormat.format(selectedDate)}',
                           style: theme.textTheme.bodyMedium,
                         ),
                         TextButton(
@@ -574,7 +577,7 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Due: ${DateFormat('yyyy-MM-dd').format(loan.dueDate)}',
+                      'Due: ${_isoDateFormat.format(loan.dueDate)}',
                       style: theme.textTheme.bodySmall,
                     ),
                     if (loan.notes != null && loan.notes!.isNotEmpty) ...[
@@ -627,7 +630,7 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    '$currency${NumberFormat('#,##0.00').format(loan.remainingAmount)}',
+                    '$currency${_amountFormat.format(loan.remainingAmount)}',
                     style: theme.textTheme.titleMedium?.copyWith(
                       fontWeight: FontWeight.w700,
                       color: loan.isPaid
@@ -729,11 +732,13 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
           else
             Column(
               children: provider.subscriptions.map((sub) {
-                final acc = provider.accounts.firstWhere(
-                  (a) => a.id == sub.accountId,
-                  orElse: () => provider.accounts.first,
-                );
-                final accColor = Color(acc.colorHex);
+                final acc =
+                    provider.accountById(sub.accountId) ??
+                    provider.accounts.firstOrNull;
+                final accName = acc?.name ?? 'Unknown';
+                final accColor = acc != null
+                    ? Color(acc.colorHex)
+                    : theme.colorScheme.secondary;
                 final isPaid = !sub.isActive;
                 final isDueNow =
                     sub.isActive && calendarDaysUntil(sub.nextBillingDate) <= 0;
@@ -791,7 +796,7 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                                     ),
                                   ),
                                 FlatPill(
-                                  label: acc.name,
+                                  label: accName,
                                   color: accColor,
                                   fontSize: 10,
                                   padding: const EdgeInsets.symmetric(
@@ -803,7 +808,7 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                             ),
                             const SizedBox(height: 4),
                             Text(
-                              'Next Bill: ${DateFormat('yyyy-MM-dd').format(sub.nextBillingDate)}',
+                              'Next Bill: ${_isoDateFormat.format(sub.nextBillingDate)}',
                               style: theme.textTheme.bodySmall,
                             ),
                             Text(
@@ -840,7 +845,7 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
                           Text(
-                            '$currency${NumberFormat('#,##0.00').format(sub.cost)}',
+                            '$currency${_amountFormat.format(sub.cost)}',
                             style: theme.textTheme.titleMedium?.copyWith(
                               fontWeight: FontWeight.w700,
                               color: isPaid

@@ -15,11 +15,10 @@ class ExpensesTab extends StatefulWidget {
 }
 
 class _ExpensesTabState extends State<ExpensesTab> {
+  static final NumberFormat _amountFormat = NumberFormat('#,##0.00');
   String _dateFilter = 'This Week';
-  final NumberFormat _amountFormat = NumberFormat('#,##0.00');
 
-  bool _isWithinFilter(DateTime date) {
-    final now = DateTime.now();
+  bool _isWithinFilter(DateTime date, DateTime now) {
     switch (_dateFilter) {
       case 'This Week':
         final weekAgo = now.subtract(const Duration(days: 7));
@@ -39,12 +38,13 @@ class _ExpensesTabState extends State<ExpensesTab> {
     final currency = context.watch<SettingsProvider>().currency;
     final theme = Theme.of(context);
     final expenseColor = AppTheme.expenseColor(theme.brightness);
+    final now = DateTime.now();
+    final expenseIdx = TransactionType.expense.index;
 
-    final expenses = provider.recentTransactions
+    final expenses = provider.allTransactions
         .where(
           (tx) =>
-              tx.transactionType == TransactionType.expense.index &&
-              _isWithinFilter(tx.date),
+              tx.transactionType == expenseIdx && _isWithinFilter(tx.date, now),
         )
         .toList();
 
@@ -170,15 +170,11 @@ class _ExpensesTabState extends State<ExpensesTab> {
                         );
                       }
 
-                      final cat = provider.categories
-                          .where((c) => c.id == tx.categoryId)
-                          .firstOrNull;
+                      final cat = provider.categoryById(tx.categoryId);
                       final catName = cat?.name ?? 'Unknown';
                       final catColor = cat != null ? Color(cat.colorHex) : null;
 
-                      final acc = provider.accounts
-                          .where((a) => a.id == tx.fromAccountId)
-                          .firstOrNull;
+                      final acc = provider.accountById(tx.fromAccountId);
                       final accName = acc?.name ?? 'Unknown';
                       final accColor = acc != null ? Color(acc.colorHex) : null;
 

@@ -34,13 +34,16 @@ class MainTab extends StatefulWidget {
 }
 
 class _MainTabState extends State<MainTab> {
+  static final NumberFormat _amountFormat = NumberFormat('#,##0.00');
+  static final DateFormat _txDateFormat = DateFormat('MMM d, yyyy • hh:mm a');
+
   bool _showAllCategories = false;
 
   String _formatAmount(double amount, String currency, bool isHidden) {
     if (isHidden) {
       return '$currency ••••••';
     }
-    final formatted = NumberFormat('#,##0.00').format(amount.abs());
+    final formatted = _amountFormat.format(amount.abs());
     return amount < 0 ? '-$currency$formatted' : '$currency$formatted';
   }
 
@@ -53,7 +56,7 @@ class _MainTabState extends State<MainTab> {
     if (isHidden) {
       return '••••••';
     }
-    final formatted = NumberFormat('#,##0.00').format(amount.abs());
+    final formatted = _amountFormat.format(amount.abs());
     return '$prefix$currency$formatted';
   }
 
@@ -68,19 +71,9 @@ class _MainTabState extends State<MainTab> {
     final expenseColor = AppTheme.expenseColor(theme.brightness);
     final transferColor = AppTheme.transferColor(theme.brightness);
 
-    final totalMoney = provider.accounts.fold<double>(
-      0.0,
-      (sum, acc) => sum + acc.currentBalance,
-    );
-
-    final totalIncome = provider.allTransactions
-        .where((tx) => tx.transactionType == TransactionType.income.index)
-        .fold<double>(0.0, (sum, tx) => sum + tx.amount);
-
-    final totalExpenses = provider.allTransactions
-        .where((tx) => tx.transactionType == TransactionType.expense.index)
-        .fold<double>(0.0, (sum, tx) => sum + tx.amount);
-
+    final totalMoney = provider.totalBalance;
+    final totalIncome = provider.totalIncome;
+    final totalExpenses = provider.totalExpenses;
     final recentTransactions = provider.recentTransactions.take(5).toList();
 
     return SingleChildScrollView(
@@ -311,7 +304,7 @@ class _MainTabState extends State<MainTab> {
                           const SizedBox(height: 3),
                           Text(
                             hasActive
-                                ? 'Collective pool: $gCurrency${NumberFormat('#,##0.00').format(pool)} • ${groupProvider.members.length} members'
+                                ? 'Collective pool: $gCurrency${_amountFormat.format(pool)} • ${groupProvider.members.length} members'
                                 : 'Sync a collective budget with group members via Supabase.',
                             style: theme.textTheme.bodySmall,
                           ),
@@ -402,7 +395,7 @@ class _MainTabState extends State<MainTab> {
                           const SizedBox(height: 3),
                           Text(
                             activePool != null
-                                ? 'Pool: $pCurrency${NumberFormat('#,##0.00').format(activePool.totalPooled)} • ${activePool.participants.length} ${activePool.participants.length == 1 ? 'person' : 'people'}'
+                                ? 'Pool: $pCurrency${_amountFormat.format(activePool.totalPooled)} • ${activePool.participants.length} ${activePool.participants.length == 1 ? 'person' : 'people'}'
                                 : 'Split a meal & track change back — isolated from your wallets.',
                             style: theme.textTheme.bodySmall,
                           ),
@@ -532,7 +525,7 @@ class _MainTabState extends State<MainTab> {
                       Text(
                         isHidden
                             ? '$currency ••••••'
-                            : '$currency${NumberFormat('#,##0.00').format(acc.currentBalance)}',
+                            : '$currency${_amountFormat.format(acc.currentBalance)}',
                         style: theme.textTheme.titleMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                           letterSpacing: isHidden ? 1.5 : -0.2,
@@ -706,9 +699,7 @@ class _MainTabState extends State<MainTab> {
                     tx.transactionType == TransactionType.income.index;
                 final isTransfer =
                     tx.transactionType == TransactionType.transfer.index;
-                final cat = provider.categories
-                    .where((c) => c.id == tx.categoryId)
-                    .firstOrNull;
+                final cat = provider.categoryById(tx.categoryId);
                 final catColor = cat?.colorHex != null
                     ? Color(cat!.colorHex)
                     : null;
@@ -771,9 +762,7 @@ class _MainTabState extends State<MainTab> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              DateFormat(
-                                'MMM d, yyyy • hh:mm a',
-                              ).format(tx.date),
+                              _txDateFormat.format(tx.date),
                               style: theme.textTheme.bodySmall,
                             ),
                           ],
@@ -783,7 +772,7 @@ class _MainTabState extends State<MainTab> {
                       Text(
                         isHidden
                             ? '••••••'
-                            : '${isInc ? '+' : (isTransfer ? '' : '-')}$currency${NumberFormat('#,##0.00').format(tx.amount)}',
+                            : '${isInc ? '+' : (isTransfer ? '' : '-')}$currency${_amountFormat.format(tx.amount)}',
                         style: theme.textTheme.titleSmall?.copyWith(
                           color: isHidden ? null : txColor,
                           fontWeight: FontWeight.w700,

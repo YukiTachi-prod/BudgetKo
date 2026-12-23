@@ -47,7 +47,8 @@ class DataExportService {
     final file = File(path);
     await file.writeAsString(csvData);
 
-    // ignore: deprecated_member_use
-    await Share.shareXFiles([XFile(path)], text: 'My Budget Ledger Backup');
+    await SharePlus.instance.share(
+      ShareParams(files: [XFile(path)], text: 'My Budget Ledger Backup'),
+    );
   }
 }

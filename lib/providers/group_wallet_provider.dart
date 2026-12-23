@@ -386,11 +386,7 @@ class GroupWalletProvider extends ChangeNotifier {
     }
   }
 
-  /// Attempts to run table creation scripts automatically via RPC `exec_sql`.
-  Future<bool> attemptAutoInitTables() async {
-    if (_client == null) return false;
-
-    const schemaSql = '''
+  static const String schemaSql = '''
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
 CREATE TABLE IF NOT EXISTS group_wallets (
@@ -456,6 +452,17 @@ CREATE POLICY "Public access on group_transactions" ON group_transactions FOR AL
 DROP POLICY IF EXISTS "Public access on group_wallet_delete_votes" ON group_wallet_delete_votes;
 CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delete_votes FOR ALL USING (true) WITH CHECK (true);
 ''';
+
+  static const String manualSetupSql =
+      '''$schemaSql
+-- Helper RPC for automated migrations
+CREATE OR REPLACE FUNCTION exec_sql(query text) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER AS \$\$ BEGIN EXECUTE query; END; \$\$;
+''';
+
+  /// Attempts to run table creation scripts automatically via RPC `exec_sql`.
+  Future<bool> attemptAutoInitTables() async {
+    if (_client == null) return false;
 
     try {
       await _client!.rpc('exec_sql', params: {'query': schemaSql});
@@ -561,8 +568,9 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
         'password': _profile!.password,
       });
 
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_keyActiveWalletId, newWallet.id);
       await fetchWallets();
-      await selectWallet(newWallet);
 
       _isLoading = false;
       notifyListeners();
@@ -621,12 +629,12 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
       }
 
       await _persistProfile(synced);
+      final prefs = await SharedPreferences.getInstance();
       if (_leftWalletIds.remove(wallet.id)) {
-        final prefs = await SharedPreferences.getInstance();
         await prefs.setStringList(_keyLeftWalletIds, _leftWalletIds.toList());
       }
+      await prefs.setString(_keyActiveWalletId, wallet.id);
       await fetchWallets();
-      await selectWallet(wallet);
 
       _isLoading = false;
       notifyListeners();

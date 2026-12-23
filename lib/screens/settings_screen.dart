@@ -475,7 +475,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   title: const Text('Currency Symbol'),
                   trailing: FlatDropdownPill<String>(
                     value: settings.currency,
-                    items: ['₱', '\$', '€', '£', '¥', '₹', '₩']
+                    items: SettingsProvider.supportedCurrencies
                         .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                         .toList(),
                     onChanged: (val) {

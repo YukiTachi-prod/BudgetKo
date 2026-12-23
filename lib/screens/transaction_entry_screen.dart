@@ -17,6 +17,8 @@ class TransactionEntryScreen extends StatefulWidget {
 }
 
 class _TransactionEntryScreenState extends State<TransactionEntryScreen> {
+  static final RegExp _operatorSplitRegex = RegExp(r'[+\-]');
+
   TransactionType _type = TransactionType.expense;
   String _amountStr = '0';
   bool _saving = false;
@@ -66,7 +68,7 @@ class _TransactionEntryScreenState extends State<TransactionEntryScreen> {
           _amountStr = '0';
         }
       } else if (value == '.') {
-        if (!_amountStr.split(RegExp(r'[+\-]')).last.contains('.')) {
+        if (!_amountStr.split(_operatorSplitRegex).last.contains('.')) {
           _amountStr += '.';
         }
       } else if (value == '=') {

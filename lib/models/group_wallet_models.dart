@@ -1,4 +1,4 @@
-import 'dart:math';
+import '../utils/uuid_util.dart';
 
 /// Locally stored member profile for identification in group wallets.
 class GroupProfile {
@@ -42,35 +42,8 @@ class GroupProfile {
     );
   }
 
-  /// Generates a RFC4122 v4 UUID without external dependencies.
-  static String generateId() {
-    final random = Random.secure();
-    final bytes = List<int>.generate(16, (_) => random.nextInt(256));
-    bytes[6] = (bytes[6] & 0x0f) | 0x40;
-    bytes[8] = (bytes[8] & 0x3f) | 0x80;
-    return [
-      bytes
-          .sublist(0, 4)
-          .map((b) => b.toRadixString(16).padLeft(2, '0'))
-          .join(),
-      bytes
-          .sublist(4, 6)
-          .map((b) => b.toRadixString(16).padLeft(2, '0'))
-          .join(),
-      bytes
-          .sublist(6, 8)
-          .map((b) => b.toRadixString(16).padLeft(2, '0'))
-          .join(),
-      bytes
-          .sublist(8, 10)
-          .map((b) => b.toRadixString(16).padLeft(2, '0'))
-          .join(),
-      bytes
-          .sublist(10, 16)
-          .map((b) => b.toRadixString(16).padLeft(2, '0'))
-          .join(),
-    ].join('-');
-  }
+  /// Generates an RFC4122 v4 UUID without external dependencies.
+  static String generateId() => generateUuidV4();
 }
 
 /// Represents a shared collective budget / wallet hosted on Supabase.

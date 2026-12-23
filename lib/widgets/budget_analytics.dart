@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -9,6 +8,36 @@ import '../database/budget_database.dart';
 import '../theme/app_theme.dart';
 
 enum _ChartGranularity { daily, weekly, monthly }
+
+class _CategoryTrend {
+  final bool hasEnoughData;
+  final String message;
+  final bool isIncrease;
+
+  const _CategoryTrend({
+    required this.hasEnoughData,
+    required this.message,
+    required this.isIncrease,
+  });
+}
+
+class _AnalyticsPeriodSnapshot {
+  final AnalyticsDateRange? resolvedRange;
+  final String filterLabel;
+  final bool hasPriorData;
+  final Map<int, double> currentCategoryTotals;
+  final Map<int, double> priorCategoryTotals;
+  final List<FlSpot> spots;
+
+  const _AnalyticsPeriodSnapshot({
+    required this.resolvedRange,
+    required this.filterLabel,
+    required this.hasPriorData,
+    required this.currentCategoryTotals,
+    required this.priorCategoryTotals,
+    required this.spots,
+  });
+}
 
 class BudgetAnalytics extends StatefulWidget {
   final List<Account> accounts;
@@ -35,6 +64,16 @@ class BudgetAnalytics extends StatefulWidget {
 }
 
 class _BudgetAnalyticsState extends State<BudgetAnalytics> {
+  static final DateFormat _weekdayFormat = DateFormat('EEE');
+  static final DateFormat _dayMonthFormat = DateFormat('dd/MM');
+  static final DateFormat _monthShortFormat = DateFormat('MMM');
+  static final DateFormat _monthYearShortFormat = DateFormat('MMM yy');
+  static final DateFormat _monthYearFullFormat = DateFormat('MMMM yyyy');
+  static final DateFormat _tooltipDayFormat = DateFormat('EEE, MMM d');
+  static final DateFormat _tooltipDayYearFormat = DateFormat('EEE, MMM d, y');
+  static final DateFormat _tooltipWeekFormat = DateFormat('MMM d');
+  static final DateFormat _tooltipWeekYearFormat = DateFormat('MMM d, y');
+
   final PageController _chartPageController = PageController(initialPage: 1000);
   final PageController _donutPageController = PageController(initialPage: 1000);
 
@@ -42,17 +81,6 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
       widget.allTransactions.isNotEmpty
       ? widget.allTransactions
       : widget.recentTransactions;
-
-  AnalyticsDateRange? get _dataWindow =>
-      AnalyticsDateFilter.dataWindowFromDates(
-        _sourceTransactions.map((tx) => tx.date),
-      );
-
-  AnalyticsDateRange? get _resolvedRange =>
-      widget.dateFilter.resolveRange(now: widget.now, dataWindow: _dataWindow);
-
-  String get _filterLabel =>
-      widget.dateFilter.label(now: widget.now, dataWindow: _dataWindow);
 
   _ChartGranularity _granularityFor(AnalyticsDateRange range) {
     final days = range.dayCount;
@@ -74,76 +102,92 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
     }
   }
 
-  bool get _hasEnoughDataForFilter {
-    final range = _resolvedRange;
-    if (range == null) return false;
-    final prior = range.priorRange;
-    return _sourceTransactions.any((tx) => prior.contains(tx.date));
-  }
+  /// Computes range, prior-period comparison totals, and chart spots in a
+  /// single pass instead of re-scanning all transactions for every category.
+  _AnalyticsPeriodSnapshot _buildSnapshot() {
+    final source = _sourceTransactions;
+    final dataWindow = AnalyticsDateFilter.dataWindowFromDates(
+      source.map((tx) => tx.date),
+    );
+    final range = widget.dateFilter.resolveRange(
+      now: widget.now,
+      dataWindow: dataWindow,
+    );
+    final filterLabel = widget.dateFilter.label(
+      now: widget.now,
+      dataWindow: dataWindow,
+    );
 
-  Map<String, dynamic> _getCategoryTrend(BudgetCategory c) {
-    final range = _resolvedRange;
-    final periodLabel = widget.dateFilter.priorPeriodLabel();
     if (range == null) {
-      return {
-        'hasEnoughData': false,
-        'periodLabel': periodLabel,
-        'message': 'Not enough data',
-        'rate': 0.0,
-        'isIncrease': false,
-      };
+      return _AnalyticsPeriodSnapshot(
+        resolvedRange: null,
+        filterLabel: filterLabel,
+        hasPriorData: false,
+        currentCategoryTotals: const {},
+        priorCategoryTotals: const {},
+        spots: const [],
+      );
     }
 
     final priorRange = range.priorRange;
-    final txList = _sourceTransactions;
-    final bool hasEnoughData = txList.any((tx) => priorRange.contains(tx.date));
+    final expenseIdx = TransactionType.expense.index;
+    bool hasPriorData = false;
+    final currentTotals = <int, double>{};
+    final priorTotals = <int, double>{};
 
-    if (!hasEnoughData) {
-      return {
-        'hasEnoughData': false,
-        'periodLabel': periodLabel,
-        'message': 'Not enough data',
-        'rate': 0.0,
-        'isIncrease': false,
-      };
+    for (final tx in source) {
+      final inPrior = priorRange.contains(tx.date);
+      if (inPrior) hasPriorData = true;
+
+      if (tx.transactionType != expenseIdx || tx.categoryId == null) continue;
+      final catId = tx.categoryId!;
+      if (range.contains(tx.date)) {
+        currentTotals[catId] = (currentTotals[catId] ?? 0.0) + tx.amount;
+      } else if (inPrior) {
+        priorTotals[catId] = (priorTotals[catId] ?? 0.0) + tx.amount;
+      }
     }
 
-    final currentAmount = txList
-        .where(
-          (tx) =>
-              tx.transactionType == TransactionType.expense.index &&
-              tx.categoryId == c.id &&
-              range.contains(tx.date),
-        )
-        .fold(0.0, (sum, tx) => sum + tx.amount);
+    final spots = range.isSingleDay ? const <FlSpot>[] : _getSpots(range);
+    return _AnalyticsPeriodSnapshot(
+      resolvedRange: range,
+      filterLabel: filterLabel,
+      hasPriorData: hasPriorData,
+      currentCategoryTotals: currentTotals,
+      priorCategoryTotals: priorTotals,
+      spots: spots,
+    );
+  }
 
-    final priorAmount = txList
-        .where(
-          (tx) =>
-              tx.transactionType == TransactionType.expense.index &&
-              tx.categoryId == c.id &&
-              priorRange.contains(tx.date),
-        )
-        .fold(0.0, (sum, tx) => sum + tx.amount);
+  _CategoryTrend _getCategoryTrend(
+    BudgetCategory c,
+    _AnalyticsPeriodSnapshot snapshot,
+  ) {
+    final periodLabel = widget.dateFilter.priorPeriodLabel();
+    if (snapshot.resolvedRange == null || !snapshot.hasPriorData) {
+      return const _CategoryTrend(
+        hasEnoughData: false,
+        message: 'Not enough data',
+        isIncrease: false,
+      );
+    }
+
+    final currentAmount = snapshot.currentCategoryTotals[c.id] ?? 0.0;
+    final priorAmount = snapshot.priorCategoryTotals[c.id] ?? 0.0;
 
     if (priorAmount == 0) {
       if (currentAmount > 0) {
-        return {
-          'hasEnoughData': true,
-          'periodLabel': periodLabel,
-          'message': 'New spending on ${c.name.toLowerCase()} vs $periodLabel',
-          'rate': 100.0,
-          'isIncrease': true,
-        };
-      } else {
-        return {
-          'hasEnoughData': true,
-          'periodLabel': periodLabel,
-          'message': 'No spending on ${c.name.toLowerCase()} in this period',
-          'rate': 0.0,
-          'isIncrease': false,
-        };
+        return _CategoryTrend(
+          hasEnoughData: true,
+          message: 'New spending on ${c.name.toLowerCase()} vs $periodLabel',
+          isIncrease: true,
+        );
       }
+      return _CategoryTrend(
+        hasEnoughData: true,
+        message: 'No spending on ${c.name.toLowerCase()} in this period',
+        isIncrease: false,
+      );
     }
 
     final diff = currentAmount - priorAmount;
@@ -151,32 +195,26 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
     final absPercent = percent.abs().toStringAsFixed(0);
 
     if (diff > 0) {
-      return {
-        'hasEnoughData': true,
-        'periodLabel': periodLabel,
-        'message':
+      return _CategoryTrend(
+        hasEnoughData: true,
+        message:
             '$absPercent% spent more on ${c.name.toLowerCase()} than $periodLabel',
-        'rate': percent,
-        'isIncrease': true,
-      };
-    } else if (diff < 0) {
-      return {
-        'hasEnoughData': true,
-        'periodLabel': periodLabel,
-        'message':
-            '$absPercent% spent less on ${c.name.toLowerCase()} than $periodLabel',
-        'rate': percent,
-        'isIncrease': false,
-      };
-    } else {
-      return {
-        'hasEnoughData': true,
-        'periodLabel': periodLabel,
-        'message': 'Same spending on ${c.name.toLowerCase()} as $periodLabel',
-        'rate': 0.0,
-        'isIncrease': false,
-      };
+        isIncrease: true,
+      );
     }
+    if (diff < 0) {
+      return _CategoryTrend(
+        hasEnoughData: true,
+        message:
+            '$absPercent% spent less on ${c.name.toLowerCase()} than $periodLabel',
+        isIncrease: false,
+      );
+    }
+    return _CategoryTrend(
+      hasEnoughData: true,
+      message: 'Same spending on ${c.name.toLowerCase()} as $periodLabel',
+      isIncrease: false,
+    );
   }
 
   @override
@@ -203,16 +241,16 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
     final bucketStart = _getBucketStartDate(index, range);
     switch (granularity) {
       case _ChartGranularity.daily:
-        return DateFormat(
-          spansYears ? 'EEE, MMM d, y' : 'EEE, MMM d',
-        ).format(bucketStart);
+        return (spansYears ? _tooltipDayYearFormat : _tooltipDayFormat).format(
+          bucketStart,
+        );
       case _ChartGranularity.weekly:
         final rawEnd = analyticsAddCalendarDays(bucketStart, 6);
         final bucketEnd = rawEnd.isAfter(range.end) ? range.end : rawEnd;
-        final fmt = DateFormat(spansYears ? 'MMM d, y' : 'MMM d');
+        final fmt = spansYears ? _tooltipWeekYearFormat : _tooltipWeekFormat;
         return '${fmt.format(bucketStart)} – ${fmt.format(bucketEnd)}';
       case _ChartGranularity.monthly:
-        return DateFormat('MMMM yyyy').format(bucketStart);
+        return _monthYearFullFormat.format(bucketStart);
     }
   }
 
@@ -233,7 +271,7 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
 
     if (granularity == _ChartGranularity.daily && bucketCount <= 7) {
       return Text(
-        DateFormat('EEE').format(bucketDate),
+        _weekdayFormat.format(bucketDate),
         style: const TextStyle(fontSize: 10),
       );
     }
@@ -251,9 +289,11 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
     final String text;
     if (granularity == _ChartGranularity.monthly) {
       final spansYears = range.start.year != range.end.year;
-      text = DateFormat(spansYears ? 'MMM yy' : 'MMM').format(bucketDate);
+      text = (spansYears ? _monthYearShortFormat : _monthShortFormat).format(
+        bucketDate,
+      );
     } else {
-      text = DateFormat('dd/MM').format(bucketDate);
+      text = _dayMonthFormat.format(bucketDate);
     }
 
     return Text(text, style: const TextStyle(fontSize: 10));
@@ -364,12 +404,55 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
     );
   }
 
+  Widget _buildTrendRow(ThemeData theme, _CategoryTrend trend) {
+    if (!trend.hasEnoughData) {
+      return Text(
+        'Not enough data',
+        style: TextStyle(
+          fontSize: 11,
+          color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
+          fontStyle: FontStyle.italic,
+        ),
+      );
+    }
+    final trendColor = trend.isIncrease
+        ? (theme.brightness == Brightness.dark
+              ? const Color(0xFFEF9A9A)
+              : Colors.red.shade700)
+        : (theme.brightness == Brightness.dark
+              ? const Color(0xFFA5D6A7)
+              : Colors.green.shade700);
+
+    return Row(
+      children: [
+        Icon(
+          trend.isIncrease ? Icons.trending_up : Icons.trending_down,
+          size: 13,
+          color: trendColor,
+        ),
+        const SizedBox(width: 4),
+        Expanded(
+          child: Text(
+            trend.message,
+            style: TextStyle(
+              fontSize: 11,
+              color: trendColor,
+              fontWeight: FontWeight.w500,
+            ),
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final currency = context.watch<SettingsProvider>().currency;
     final theme = Theme.of(context);
-    final range = _resolvedRange;
-    final filterLabel = _filterLabel;
+    final snapshot = _buildSnapshot();
+    final range = snapshot.resolvedRange;
+    final filterLabel = snapshot.filterLabel;
     final dayCount = range?.dayCount ?? 1;
     final isSingleDay = range == null || range.isSingleDay;
 
@@ -456,56 +539,7 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
                       borderRadius: BorderRadius.circular(AppTheme.pillRadius),
                     ),
                     const SizedBox(height: 4),
-                    Builder(
-                      builder: (context) {
-                        final trend = _getCategoryTrend(c);
-                        if (!trend['hasEnoughData']) {
-                          return Text(
-                            'Not enough data',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: theme.colorScheme.onSurface.withValues(
-                                alpha: 0.5,
-                              ),
-                              fontStyle: FontStyle.italic,
-                            ),
-                          );
-                        }
-                        final isIncrease = trend['isIncrease'] as bool;
-                        final message = trend['message'] as String;
-                        final trendColor = isIncrease
-                            ? (theme.brightness == Brightness.dark
-                                  ? const Color(0xFFEF9A9A)
-                                  : Colors.red.shade700)
-                            : (theme.brightness == Brightness.dark
-                                  ? const Color(0xFFA5D6A7)
-                                  : Colors.green.shade700);
-
-                        return Row(
-                          children: [
-                            Icon(
-                              isIncrease
-                                  ? Icons.trending_up
-                                  : Icons.trending_down,
-                              size: 13,
-                              color: trendColor,
-                            ),
-                            const SizedBox(width: 4),
-                            Expanded(
-                              child: Text(
-                                message,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: trendColor,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        );
-                      },
-                    ),
+                    _buildTrendRow(theme, _getCategoryTrend(c, snapshot)),
                   ],
                 ),
               );
@@ -528,7 +562,7 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
                       physics: const NeverScrollableScrollPhysics(),
                       itemBuilder: (context, index) {
                         final pageType = index % 2;
-                        final spots = _getSpots(range);
+                        final spots = snapshot.spots;
                         final bucketCount = spots.length;
                         if (pageType == 0) {
                           return Column(
@@ -913,7 +947,7 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
                           'Expense Categories',
                           style: theme.textTheme.titleMedium,
                         ),
-                        if (!_hasEnoughDataForFilter) ...[
+                        if (!snapshot.hasPriorData) ...[
                           const SizedBox(height: 4),
                           Text(
                             'Not enough data to calculate rates for this filter',
@@ -943,9 +977,10 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
                                     final percent = maxExpense > 0
                                         ? (amount / maxExpense).clamp(0.0, 1.0)
                                         : 0.0;
-                                    final trend = _getCategoryTrend(c);
-                                    final bool hasEnoughData =
-                                        trend['hasEnoughData'] as bool;
+                                    final trend = _getCategoryTrend(
+                                      c,
+                                      snapshot,
+                                    );
 
                                     return Padding(
                                       padding: const EdgeInsets.symmetric(
@@ -987,83 +1022,7 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
                                             ),
                                           ),
                                           const SizedBox(height: 4),
-                                          if (!hasEnoughData)
-                                            Text(
-                                              'Not enough data',
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                color: theme
-                                                    .colorScheme
-                                                    .onSurface
-                                                    .withValues(alpha: 0.5),
-                                                fontStyle: FontStyle.italic,
-                                              ),
-                                            )
-                                          else ...[
-                                            Row(
-                                              children: [
-                                                Icon(
-                                                  (trend['isIncrease'] as bool)
-                                                      ? Icons.trending_up
-                                                      : Icons.trending_down,
-                                                  size: 13,
-                                                  color:
-                                                      (trend['isIncrease']
-                                                          as bool)
-                                                      ? (theme.brightness ==
-                                                                Brightness.dark
-                                                            ? const Color(
-                                                                0xFFEF9A9A,
-                                                              )
-                                                            : Colors
-                                                                  .red
-                                                                  .shade700)
-                                                      : (theme.brightness ==
-                                                                Brightness.dark
-                                                            ? const Color(
-                                                                0xFFA5D6A7,
-                                                              )
-                                                            : Colors
-                                                                  .green
-                                                                  .shade700),
-                                                ),
-                                                const SizedBox(width: 4),
-                                                Expanded(
-                                                  child: Text(
-                                                    trend['message'] as String,
-                                                    style: TextStyle(
-                                                      fontSize: 11,
-                                                      color:
-                                                          (trend['isIncrease']
-                                                              as bool)
-                                                          ? (theme.brightness ==
-                                                                    Brightness
-                                                                        .dark
-                                                                ? const Color(
-                                                                    0xFFEF9A9A,
-                                                                  )
-                                                                : Colors
-                                                                      .red
-                                                                      .shade700)
-                                                          : (theme.brightness ==
-                                                                    Brightness
-                                                                        .dark
-                                                                ? const Color(
-                                                                    0xFFA5D6A7,
-                                                                  )
-                                                                : Colors
-                                                                      .green
-                                                                      .shade700),
-                                                      fontWeight:
-                                                          FontWeight.w500,
-                                                    ),
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                          ],
+                                          _buildTrendRow(theme, trend),
                                         ],
                                       ),
                                     );
@@ -1131,90 +1090,6 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
         ),
         const SizedBox(height: 12),
       ],
-    );
-  }
-}
-
-class FullScreenDonutChart extends StatefulWidget {
-  final List<BudgetCategory> categories;
-  final Map<int, double> categoryExpenses;
-
-  const FullScreenDonutChart({
-    super.key,
-    required this.categories,
-    required this.categoryExpenses,
-  });
-
-  @override
-  State<FullScreenDonutChart> createState() => _FullScreenDonutChartState();
-}
-
-class _FullScreenDonutChartState extends State<FullScreenDonutChart> {
-  @override
-  void initState() {
-    super.initState();
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.landscapeRight,
-      DeviceOrientation.landscapeLeft,
-    ]);
-  }
-
-  @override
-  void dispose() {
-    SystemChrome.setPreferredOrientations([
-      DeviceOrientation.portraitUp,
-      DeviceOrientation.portraitDown,
-      DeviceOrientation.landscapeRight,
-      DeviceOrientation.landscapeLeft,
-    ]);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final currency = context.watch<SettingsProvider>().currency;
-    final validSections = widget.categories
-        .map((c) {
-          final amount = widget.categoryExpenses[c.id] ?? 0.0;
-          return MapEntry(c, amount);
-        })
-        .where((e) => e.value > 0)
-        .toList();
-
-    return Scaffold(
-      appBar: AppBar(title: const Text('Expenses Chart')),
-      body: Row(
-        children: [
-          Expanded(
-            flex: 2,
-            child: PieChart(
-              PieChartData(
-                sections: validSections.map((e) {
-                  return PieChartSectionData(
-                    color: Color(e.key.colorHex),
-                    value: e.value,
-                    title: '$currency${e.value.toStringAsFixed(0)}',
-                    radius: 80,
-                  );
-                }).toList(),
-                centerSpaceRadius: 60,
-              ),
-            ),
-          ),
-          Expanded(
-            flex: 1,
-            child: ListView(
-              children: validSections.map((e) {
-                return ListTile(
-                  leading: CircleAvatar(backgroundColor: Color(e.key.colorHex)),
-                  title: Text(e.key.name),
-                  trailing: Text('$currency${e.value.toStringAsFixed(2)}'),
-                );
-              }).toList(),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

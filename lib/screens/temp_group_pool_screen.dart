@@ -74,9 +74,14 @@ class _TempGroupPoolScreenState extends State<TempGroupPoolScreen>
                     ),
                     const SizedBox(height: 12),
                     DropdownButtonFormField<String>(
-                      initialValue: selectedCurrency,
+                      initialValue:
+                          SettingsProvider.supportedCurrencies.contains(
+                            selectedCurrency,
+                          )
+                          ? selectedCurrency
+                          : SettingsProvider.supportedCurrencies.first,
                       decoration: const InputDecoration(labelText: 'Currency'),
-                      items: ['₱', '\$', '€', '£', '¥', '₹', '₽']
+                      items: SettingsProvider.supportedCurrencies
                           .map(
                             (c) => DropdownMenuItem(value: c, child: Text(c)),
                           )
@@ -416,19 +421,20 @@ class _TempGroupPoolScreenState extends State<TempGroupPoolScreen>
                 : parseAmount(toPayCtrl.text.trim());
             final previewChange = previewPaid - previewToPay;
 
+            final brightness = Theme.of(context).brightness;
             final String statusTitle;
             final Color statusColor;
             if (previewChange > 0.005) {
               statusTitle =
                   'Change to give back: ${_fmt(previewChange, pool.currency)}';
-              statusColor = Colors.green.shade700;
+              statusColor = AppTheme.incomeColor(brightness);
             } else if (previewChange < -0.005) {
               statusTitle =
                   'Still owes: ${_fmt(previewChange.abs(), pool.currency)}';
               statusColor = Theme.of(context).colorScheme.error;
             } else {
               statusTitle = 'Still owes: ${_fmt(0, pool.currency)}';
-              statusColor = Colors.teal.shade600;
+              statusColor = AppTheme.resolvedColor(brightness);
             }
 
             return AlertDialog(
@@ -915,22 +921,23 @@ class _TempGroupPoolScreenState extends State<TempGroupPoolScreen>
                 final change = pool.changeFor(person);
                 final catColor = AppTheme.categoryColor(person.category);
 
+                final resolvedColor = AppTheme.resolvedColor(theme.brightness);
                 final String statusLabel;
                 final Color statusColor;
                 if (change > 0.005) {
                   if (person.isChangeResolved) {
                     statusLabel = 'Resolved';
-                    statusColor = Colors.teal.shade600;
+                    statusColor = resolvedColor;
                   } else {
                     statusLabel = 'Change: ${_fmt(change, pool.currency)}';
-                    statusColor = Colors.green.shade700;
+                    statusColor = AppTheme.incomeColor(theme.brightness);
                   }
                 } else if (change < -0.005) {
                   statusLabel = 'Owes: ${_fmt(change.abs(), pool.currency)}';
                   statusColor = theme.colorScheme.error;
                 } else {
                   statusLabel = 'Exact';
-                  statusColor = Colors.teal.shade600;
+                  statusColor = resolvedColor;
                 }
 
                 return Padding(
@@ -1260,7 +1267,9 @@ class _TempGroupPoolScreenState extends State<TempGroupPoolScreen>
                             icon: const Icon(Icons.check, size: 15),
                             label: const Text('Resolved'),
                             style: FilledButton.styleFrom(
-                              backgroundColor: Colors.teal.shade600,
+                              backgroundColor: AppTheme.resolvedColor(
+                                theme.brightness,
+                              ),
                               foregroundColor: Colors.white,
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,
@@ -1330,13 +1339,13 @@ class _MoneyPoolCircle extends StatelessWidget {
       ringColor = theme.colorScheme.primary;
       statusText = 'Empty Pool';
     } else if (net > 0.005) {
-      ringColor = Colors.green.shade600;
+      ringColor = AppTheme.incomeColor(theme.brightness);
       statusText = '+${formatAmount(net, pool.currency)} excess';
     } else if (net < -0.005) {
       ringColor = theme.colorScheme.error;
       statusText = '-${formatAmount(net.abs(), pool.currency)} short';
     } else {
-      ringColor = Colors.teal.shade600;
+      ringColor = AppTheme.resolvedColor(theme.brightness);
       statusText = 'Balanced';
     }
 

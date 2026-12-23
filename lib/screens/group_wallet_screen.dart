@@ -29,6 +29,10 @@ class GroupWalletTab extends StatefulWidget {
 }
 
 class _GroupWalletTabState extends State<GroupWalletTab> {
+  static final NumberFormat _amountFormat = NumberFormat('#,##0.00');
+  static final DateFormat _isoDateFormat = DateFormat('yyyy-MM-dd');
+  static final DateFormat _txDateFormat = DateFormat('MMM d, yyyy • hh:mm a');
+
   String _txFilter = 'All'; // 'All', 'Expenses', 'Contributions'
 
   // ── Dialog: Profile Setup & Edit ──────────────────────────────────────
@@ -288,76 +292,7 @@ class _GroupWalletTabState extends State<GroupWalletTab> {
 
   // ── Dialog: Database SQL Setup Script ─────────────────────────────────
   void _showSqlScriptDialog(BuildContext context) {
-    const sqlScript = '''
--- Enable UUID extension
-CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
-
--- Group Wallets Table
-CREATE TABLE IF NOT EXISTS group_wallets (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    name TEXT NOT NULL,
-    description TEXT,
-    currency TEXT DEFAULT '₱',
-    created_by_name TEXT NOT NULL,
-    created_by_id TEXT NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT now()
-);
-
--- Group Members Table
-CREATE TABLE IF NOT EXISTS group_members (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    wallet_id UUID NOT NULL REFERENCES group_wallets(id) ON DELETE CASCADE,
-    user_id TEXT NOT NULL,
-    name TEXT NOT NULL,
-    color_hex BIGINT DEFAULT 4280391411,
-    password TEXT DEFAULT '',
-    joined_at TIMESTAMPTZ DEFAULT now(),
-    UNIQUE(wallet_id, user_id)
-);
-
-ALTER TABLE group_members ADD COLUMN IF NOT EXISTS password TEXT DEFAULT '';
-
--- Group Transactions Table
-CREATE TABLE IF NOT EXISTS group_transactions (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    wallet_id UUID NOT NULL REFERENCES group_wallets(id) ON DELETE CASCADE,
-    amount NUMERIC NOT NULL,
-    transaction_type TEXT NOT NULL,
-    category TEXT DEFAULT 'General',
-    notes TEXT,
-    paid_by_name TEXT NOT NULL,
-    paid_by_id TEXT NOT NULL,
-    paid_by_color_hex BIGINT DEFAULT 4280391411,
-    date TIMESTAMPTZ DEFAULT now(),
-    created_at TIMESTAMPTZ DEFAULT now()
-);
-
--- Group Wallet Delete Votes Table (2/3 majority vote)
-CREATE TABLE IF NOT EXISTS group_wallet_delete_votes (
-    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    wallet_id UUID NOT NULL REFERENCES group_wallets(id) ON DELETE CASCADE,
-    user_id TEXT NOT NULL,
-    user_name TEXT NOT NULL,
-    created_at TIMESTAMPTZ DEFAULT now(),
-    UNIQUE(wallet_id, user_id)
-);
-
--- Helper RPC for automated migrations
-CREATE OR REPLACE FUNCTION exec_sql(query text) RETURNS void
-LANGUAGE plpgsql SECURITY DEFINER AS \$\$ BEGIN EXECUTE query; END; \$\$;
-
--- Enable Row Level Security (RLS)
-ALTER TABLE group_wallets ENABLE ROW LEVEL SECURITY;
-ALTER TABLE group_members ENABLE ROW LEVEL SECURITY;
-ALTER TABLE group_transactions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE group_wallet_delete_votes ENABLE ROW LEVEL SECURITY;
-
--- Public Access Policies
-CREATE POLICY "Public access on group_wallets" ON group_wallets FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Public access on group_members" ON group_members FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Public access on group_transactions" ON group_transactions FOR ALL USING (true) WITH CHECK (true);
-CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delete_votes FOR ALL USING (true) WITH CHECK (true);
-''';
+    const sqlScript = GroupWalletProvider.manualSetupSql;
 
     showDialog(
       context: context,
@@ -452,7 +387,7 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
                     DropdownButtonFormField<String>(
                       initialValue: selectedCurrency,
                       decoration: const InputDecoration(labelText: 'Currency'),
-                      items: ['₱', '\$', '€', '£', '¥', '₹', '₩']
+                      items: SettingsProvider.supportedCurrencies
                           .map(
                             (c) => DropdownMenuItem(value: c, child: Text(c)),
                           )
@@ -877,7 +812,7 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Date: ${DateFormat('yyyy-MM-dd').format(selectedDate)}',
+                          'Date: ${_isoDateFormat.format(selectedDate)}',
                         ),
                         TextButton(
                           onPressed: () async {
@@ -1663,7 +1598,7 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
     final totalIncome = provider.collectiveTotalIncome;
     final totalExpenses = provider.collectiveTotalExpenses;
 
-    final poolStr = NumberFormat('#,##0.00').format(pool.abs());
+    final poolStr = _amountFormat.format(pool.abs());
     final displayPool = pool < 0 ? '-$currency$poolStr' : '$currency$poolStr';
 
     return Container(
@@ -1754,7 +1689,7 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '+$currency${NumberFormat('#,##0.00').format(totalIncome)}',
+                        '+$currency${_amountFormat.format(totalIncome)}',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           color: Colors.green.shade600,
@@ -1795,7 +1730,7 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        '-$currency${NumberFormat('#,##0.00').format(totalExpenses)}',
+                        '-$currency${_amountFormat.format(totalExpenses)}',
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           color: Colors.red.shade600,
@@ -1874,7 +1809,7 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
                           ),
                         ),
                         Text(
-                          'Contributed: +$currency${NumberFormat('#,##0.00').format(contributed)}  •  Spent: -$currency${NumberFormat('#,##0.00').format(spent)}',
+                          'Contributed: +$currency${_amountFormat.format(contributed)}  •  Spent: -$currency${_amountFormat.format(spent)}',
                           style: TextStyle(
                             fontSize: 11,
                             color: theme.colorScheme.secondary,
@@ -2066,7 +2001,7 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            'Paid by ${tx.paidByName} • ${DateFormat('MMM d, yyyy • hh:mm a').format(tx.date)}',
+                            'Paid by ${tx.paidByName} • ${_txDateFormat.format(tx.date)}',
                             style: TextStyle(
                               fontSize: 11,
                               color: theme.colorScheme.secondary,
@@ -2080,7 +2015,7 @@ CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delet
                       crossAxisAlignment: CrossAxisAlignment.end,
                       children: [
                         Text(
-                          '${isContribution ? '+' : '-'}$currency${NumberFormat('#,##0.00').format(tx.amount)}',
+                          '${isContribution ? '+' : '-'}$currency${_amountFormat.format(tx.amount)}',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
                             fontSize: 14,

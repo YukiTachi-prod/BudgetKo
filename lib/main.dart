@@ -68,23 +68,33 @@ class BudgetKoApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final settings = Provider.of<SettingsProvider>(context);
+    final appearance = context
+        .select<
+          SettingsProvider,
+          ({bool isDarkMode, int? themeColor, double textScaleFactor})
+        >(
+          (s) => (
+            isDarkMode: s.isDarkMode,
+            themeColor: s.themeColor,
+            textScaleFactor: s.textScaleFactor,
+          ),
+        );
+    final accentColor = appearance.themeColor != null
+        ? Color(appearance.themeColor!)
+        : null;
+
     return MaterialApp(
       title: 'BudgetKo',
       debugShowCheckedModeBanner: false,
       scrollBehavior: const NoScrollbarBehavior(),
-      themeMode: settings.isDarkMode ? ThemeMode.dark : ThemeMode.light,
-      theme: AppTheme.light(
-        settings.themeColor != null ? Color(settings.themeColor!) : null,
-      ),
-      darkTheme: AppTheme.dark(
-        settings.themeColor != null ? Color(settings.themeColor!) : null,
-      ),
+      themeMode: appearance.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+      theme: AppTheme.light(accentColor),
+      darkTheme: AppTheme.dark(accentColor),
       builder: (context, child) {
         return MediaQuery(
-          data: MediaQuery.of(
-            context,
-          ).copyWith(textScaler: TextScaler.linear(settings.textScaleFactor)),
+          data: MediaQuery.of(context).copyWith(
+            textScaler: TextScaler.linear(appearance.textScaleFactor),
+          ),
           child: child ?? const SizedBox.shrink(),
         );
       },

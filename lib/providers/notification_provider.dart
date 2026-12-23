@@ -118,12 +118,18 @@ class NotificationProvider extends ChangeNotifier {
         (notification.dueDate ?? notification.timestamp).toIso8601String();
   }
 
-  void addNotification(AppNotification notification) {
-    final exists = _notifications.any((n) => n.id == notification.id);
-    if (exists) {
-      return;
+  bool _insertIfAbsent(AppNotification notification) {
+    if (_notifications.any((n) => n.id == notification.id)) {
+      return false;
     }
     _notifications.insert(0, notification);
+    return true;
+  }
+
+  void addNotification(AppNotification notification) {
+    if (!_insertIfAbsent(notification)) {
+      return;
+    }
     _saveToPrefs();
     notifyListeners();
   }
@@ -168,30 +174,34 @@ class NotificationProvider extends ChangeNotifier {
   }
 
   void checkLedgerWarnings(LedgerProvider ledger) {
-    for (var acc in ledger.accounts) {
+    bool changed = false;
+    final now = DateTime.now();
+
+    for (final acc in ledger.accounts) {
+      final key = 'min_balance_${acc.id}';
       if (acc.minBalance > 0 && acc.currentBalance < acc.minBalance) {
-        final closed = _closedDueDates['min_balance_${acc.id}'];
-        if (closed != null) {
+        if (_closedDueDates.containsKey(key)) {
           continue;
         }
-        addNotification(
+        if (_insertIfAbsent(
           AppNotification(
-            id: 'min_balance_${acc.id}',
+            id: key,
             title: 'Low Balance Warning',
             message:
                 'Account "${acc.name}" has fallen below its minimum balance of ${acc.minBalance}. Current balance is ${acc.currentBalance}.',
-            timestamp: DateTime.now(),
-            entityKey: 'min_balance_${acc.id}',
+            timestamp: now,
+            entityKey: key,
           ),
-        );
-      } else {
-        _closedDueDates.remove('min_balance_${acc.id}');
+        )) {
+          changed = true;
+        }
+      } else if (_closedDueDates.remove(key) != null) {
+        changed = true;
       }
     }
 
     // Check overdue loans
-    final now = DateTime.now();
-    for (var loan in ledger.loans) {
+    for (final loan in ledger.loans) {
       if (!loan.isPaid && loan.dueDate.isBefore(now)) {
         final closedDueDateStr = _closedDueDates['loan_${loan.id}'];
         if (closedDueDateStr != null) {
@@ -201,22 +211,24 @@ class NotificationProvider extends ChangeNotifier {
           }
         }
 
-        addNotification(
+        if (_insertIfAbsent(
           AppNotification(
             id: 'overdue_loan_${loan.id}',
             title: 'Overdue Loan Warning',
             message:
                 'Loan "${loan.creditorName}" was due on ${loan.dueDate.toLocal().toString().split(' ')[0]} and is still unpaid.',
-            timestamp: DateTime.now(),
+            timestamp: now,
             dueDate: loan.dueDate,
             entityKey: 'loan_${loan.id}',
           ),
-        );
+        )) {
+          changed = true;
+        }
       }
     }
 
     // Check due today / overdue and upcoming subscriptions (within 3 days)
-    for (var sub in ledger.subscriptions) {
+    for (final sub in ledger.subscriptions) {
       if (!sub.isActive) continue;
       final daysUntil = calendarDaysUntil(sub.nextBillingDate, from: now);
       if (daysUntil <= 3) {
@@ -235,7 +247,6 @@ class NotificationProvider extends ChangeNotifier {
         final notifId = isDueNow
             ? 'due_sub_${sub.id}_${sub.nextBillingDate.toIso8601String().substring(0, 10)}'
             : 'upcoming_sub_${sub.id}_${sub.nextBillingDate.toIso8601String().substring(0, 10)}';
-        final alreadyExists = _notifications.any((n) => n.id == notifId);
 
         final title = isDueNow
             ? 'You have a subscription/bill due'
@@ -246,23 +257,30 @@ class NotificationProvider extends ChangeNotifier {
                   : 'Subscription "${sub.name}" was due on $dateStr. Tap it in Loans & Subs if you\'ve paid.')
             : 'Subscription "${sub.name}" is due on $dateStr.';
 
-        addNotification(
+        final inserted = _insertIfAbsent(
           AppNotification(
             id: notifId,
             title: title,
             message: message,
-            timestamp: DateTime.now(),
+            timestamp: now,
             dueDate: sub.nextBillingDate,
             entityKey: entityKey,
           ),
         );
-
-        if (isDueNow && !alreadyExists) {
-          NotificationService()
-              .showImmediateNotification(title, message)
-              .catchError((_) {});
+        if (inserted) {
+          changed = true;
+          if (isDueNow) {
+            NotificationService()
+                .showImmediateNotification(title, message)
+                .catchError((_) {});
+          }
         }
       }
+    }
+
+    if (changed) {
+      _saveToPrefs();
+      notifyListeners();
     }
   }
 

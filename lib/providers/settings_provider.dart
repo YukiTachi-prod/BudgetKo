@@ -2,6 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class SettingsProvider with ChangeNotifier {
+  static const List<String> supportedCurrencies = [
+    '₱',
+    '\$',
+    '€',
+    '£',
+    '¥',
+    '₹',
+    '₩',
+  ];
+
   static const String _keyDarkMode = 'dark_mode';
   static const String _keyCurrency = 'currency';
   static const String _keyThemeColor = 'theme_color';
