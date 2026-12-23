@@ -573,8 +573,8 @@ class _GroupWalletTabState extends State<GroupWalletTab> {
     GroupWallet wallet,
   ) {
     final confirmCtrl = TextEditingController();
-    final totalMembers = provider.currentWallet?.id == wallet.id &&
-            provider.members.isNotEmpty
+    final totalMembers =
+        provider.currentWallet?.id == wallet.id && provider.members.isNotEmpty
         ? provider.members.length
         : 1;
     final requiredVotes = WalletDeleteVoteSummary.requiredVotesFor(
@@ -811,9 +811,7 @@ class _GroupWalletTabState extends State<GroupWalletTab> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text(
-                          'Date: ${_isoDateFormat.format(selectedDate)}',
-                        ),
+                        Text('Date: ${_isoDateFormat.format(selectedDate)}'),
                         TextButton(
                           onPressed: () async {
                             final picked = await showDatePicker(

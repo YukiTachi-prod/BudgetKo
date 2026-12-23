@@ -92,9 +92,7 @@ class _PatchUpdateDialogState extends State<_PatchUpdateDialog> {
         : 'A new update patch has been downloaded. Restart BudgetKo to apply it (if the app closes, reopen it).';
 
     return AlertDialog(
-      title: Text(
-        isReadyToRestart ? 'Update Ready' : 'Patch Update Available',
-      ),
+      title: Text(isReadyToRestart ? 'Update Ready' : 'Patch Update Available'),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

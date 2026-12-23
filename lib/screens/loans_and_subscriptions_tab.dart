@@ -759,9 +759,7 @@ class LoansAndSubscriptionsTab extends StatelessWidget {
                   child: Row(
                     children: [
                       FlatIconBadge(
-                        icon: isPaid
-                            ? Icons.check
-                            : Icons.autorenew,
+                        icon: isPaid ? Icons.check : Icons.autorenew,
                         color: isPaid ? incomeColor : transferColor,
                       ),
                       const SizedBox(width: 12),

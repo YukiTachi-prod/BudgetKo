@@ -315,27 +315,28 @@ void main() {
     },
   );
 
-  testWidgets('Leave Wallet option removes wallet locally without deleting it', (
-    tester,
-  ) async {
-    await tester.pumpWidget(createWidget());
-    await tester.pumpAndSettle();
+  testWidgets(
+    'Leave Wallet option removes wallet locally without deleting it',
+    (tester) async {
+      await tester.pumpWidget(createWidget());
+      await tester.pumpAndSettle();
 
-    await tester.tap(find.byIcon(Icons.more_vert));
-    await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Leave Wallet'), findsOneWidget);
-    await tester.tap(find.text('Leave Wallet'));
-    await tester.pumpAndSettle();
+      expect(find.text('Leave Wallet'), findsOneWidget);
+      await tester.tap(find.text('Leave Wallet'));
+      await tester.pumpAndSettle();
 
-    expect(find.text('Leave Group Wallet'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Leave'));
-    await tester.pumpAndSettle();
+      expect(find.text('Leave Group Wallet'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Leave'));
+      await tester.pumpAndSettle();
 
-    expect(groupProvider.leaveWalletCalled, isTrue);
-    expect(groupProvider.lastLeftId, 'w1');
-    expect(groupProvider.deleteWalletCalled, isFalse);
-  });
+      expect(groupProvider.leaveWalletCalled, isTrue);
+      expect(groupProvider.lastLeftId, 'w1');
+      expect(groupProvider.deleteWalletCalled, isFalse);
+    },
+  );
 
   testWidgets(
     'Remove Wallet starts 2/3 majority vote when multiple members exist',

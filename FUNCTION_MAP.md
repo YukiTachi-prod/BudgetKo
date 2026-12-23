@@ -17,8 +17,7 @@
    - [3.6 Design System & Theming (`lib/theme/`)](#36-design-system--theming-libtheme)
    - [3.7 Screens (`lib/screens/`)](#37-screens-libscreens)
    - [3.8 Reusable Widgets (`lib/widgets/`)](#38-reusable-widgets-libwidgets)
-4. [Legacy / Pivot Archive (`tasko_pivot/`)](#4-legacy--pivot-archive-tasko_pivot)
-5. [Verification & Linter Rules](#5-verification--linter-rules)
+4. [Verification & Linter Rules](#4-verification--linter-rules)
 
 ---
 
@@ -442,22 +441,7 @@ User preferences interface.
 
 ---
 
-## 4. Legacy / Pivot Archive (`tasko_pivot/`)
-
-The following files exist in `tasko_pivot/` from the original task-management codebase before the app pivoted to the BudgetKo ledger:
-- `tasko_pivot/task.dart`: Legacy `Task` model (start/end dates, routine intervals, alarm configs, locked status, pdfPath).
-- `tasko_pivot/task_provider.dart`: Legacy `TaskProvider` CRUD and filter logic.
-- `tasko_pivot/dashboard_screen.dart`, `task_edit_screen.dart`, `task_tile.dart`, `task_list_view.dart`: Legacy task UI.
-- `tasko_pivot/heatmap_screen.dart`: GitHub-style productivity heatmap.
-- `tasko_pivot/dtr_screen.dart`: Daily time record view.
-- `tasko_pivot/platform_pdf_viewer*.dart`: PDF viewer implementations.
-- `tasko_pivot/import_export_service.dart`: Zip/markdown task import and export.
-
-> *Note*: Active application code is strictly in `lib/`. Do not edit `tasko_pivot/` unless specifically directed to restore task features.
-
----
-
-## 5. Verification & Linter Rules
+## 4. Verification & Linter Rules
 
 AI agents modifying this codebase must adhere to the following rules:
 

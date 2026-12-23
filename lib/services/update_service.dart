@@ -131,8 +131,9 @@ class UpdateService {
   }
 
   /// Restarts the app process so a downloaded Shorebird patch takes effect.
-  Future<void> restartApp() =>
-      _customAppRestarter != null ? _customAppRestarter() : _defaultRestartApp();
+  Future<void> restartApp() => _customAppRestarter != null
+      ? _customAppRestarter()
+      : _defaultRestartApp();
 
   static Future<String> _defaultReadVersion() async {
     final info = await PackageInfo.fromPlatform();

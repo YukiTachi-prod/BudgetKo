@@ -13,10 +13,8 @@ Future<CsvExportOptions?> showCsvExportDialog({
 }) {
   return showDialog<CsvExportOptions>(
     context: context,
-    builder: (ctx) => _CsvExportDialog(
-      categories: categories,
-      transactions: transactions,
-    ),
+    builder: (ctx) =>
+        _CsvExportDialog(categories: categories, transactions: transactions),
   );
 }
 
@@ -62,8 +60,7 @@ class _CsvExportDialogState extends State<_CsvExportDialog> {
       categoryIds: _filterSpecificCategories
           ? Set<int>.unmodifiable(_selectedCategoryIds)
           : null,
-      includeUncategorized:
-          _filterSpecificCategories && _includeUncategorized,
+      includeUncategorized: _filterSpecificCategories && _includeUncategorized,
     );
   }
 
@@ -326,7 +323,9 @@ class _CsvExportDialogState extends State<_CsvExportDialog> {
         ),
         FilledButton(
           key: const Key('csv_export_confirm'),
-          onPressed: options.isValid ? () => Navigator.pop(context, options) : null,
+          onPressed: options.isValid
+              ? () => Navigator.pop(context, options)
+              : null,
           child: const Text('Export CSV'),
         ),
       ],

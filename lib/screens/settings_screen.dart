@@ -238,9 +238,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
       await exportService.exportLedgerToCsv(options: options);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Failed to export CSV: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Failed to export CSV: $e')));
       }
     } finally {
       if (mounted) {

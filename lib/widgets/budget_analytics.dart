@@ -574,7 +574,8 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
     required int dayCount,
     required _AnalyticsPeriodSnapshot snapshot,
   }) {
-    final budgeted = <({BudgetCategory category, double spent, double limit})>[];
+    final budgeted =
+        <({BudgetCategory category, double spent, double limit})>[];
     double totalSpent = 0.0;
     double totalLimit = 0.0;
 
@@ -707,7 +708,10 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
                   const SizedBox(height: 2),
                   Padding(
                     padding: const EdgeInsets.only(left: 18),
-                    child: _buildTrendRow(theme, _getCategoryTrend(c, snapshot)),
+                    child: _buildTrendRow(
+                      theme,
+                      _getCategoryTrend(c, snapshot),
+                    ),
                   ),
                 ],
               ),

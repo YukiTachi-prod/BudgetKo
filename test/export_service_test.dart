@@ -145,28 +145,31 @@ void main() {
       ]);
     });
 
-    test('filters transactions to specific categories (e.g. Allowance only)', () async {
-      final service = DataExportService(db);
-      final result = await service.buildLedgerCsv(
-        options: CsvExportOptions(
-          columns: const [
-            CsvExportColumn.amount,
-            CsvExportColumn.category,
-            CsvExportColumn.notes,
-          ],
-          categoryIds: {allowanceCategoryId},
-        ),
-      );
+    test(
+      'filters transactions to specific categories (e.g. Allowance only)',
+      () async {
+        final service = DataExportService(db);
+        final result = await service.buildLedgerCsv(
+          options: CsvExportOptions(
+            columns: const [
+              CsvExportColumn.amount,
+              CsvExportColumn.category,
+              CsvExportColumn.notes,
+            ],
+            categoryIds: {allowanceCategoryId},
+          ),
+        );
 
-      expect(result.exportedTransactionCount, 2);
-      expect(result.totalTransactionCount, 4);
+        expect(result.exportedTransactionCount, 2);
+        expect(result.totalTransactionCount, 4);
 
-      final parsed = csv.decode(result.csvData);
-      expect(parsed, hasLength(3));
-      expect(parsed.first, ['Amount', 'Category', 'Notes']);
-      expect(parsed[1], ['500.0', 'Allowance', 'Weekly allowance']);
-      expect(parsed[2], ['750.0', 'Allowance', 'Bonus allowance']);
-    });
+        final parsed = csv.decode(result.csvData);
+        expect(parsed, hasLength(3));
+        expect(parsed.first, ['Amount', 'Category', 'Notes']);
+        expect(parsed[1], ['500.0', 'Allowance', 'Weekly allowance']);
+        expect(parsed[2], ['750.0', 'Allowance', 'Bonus allowance']);
+      },
+    );
 
     test(
       'can include uncategorized/transfer rows alongside specific categories',
@@ -263,9 +266,7 @@ void main() {
           find.text('Select at least one category to export.'),
           findsOneWidget,
         );
-        confirmBtn = tester.widget(
-          find.byKey(const Key('csv_export_confirm')),
-        );
+        confirmBtn = tester.widget(find.byKey(const Key('csv_export_confirm')));
         expect(confirmBtn.onPressed, isNull);
 
         // Select only Allowance

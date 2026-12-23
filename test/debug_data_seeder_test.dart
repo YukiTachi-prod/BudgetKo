@@ -131,26 +131,29 @@ void main() {
       },
     );
 
-    test('seedIfEmpty is idempotent and does not duplicate on subsequent launches', () async {
-      final first = await DebugDataSeeder.seedIfEmpty(
-        db: db,
-        ledgerProvider: ledger,
-        tempGroupPoolProvider: tempPools,
-      );
-      final initialTxCount = ledger.allTransactions.length;
-      final initialPoolCount = tempPools.pools.length;
+    test(
+      'seedIfEmpty is idempotent and does not duplicate on subsequent launches',
+      () async {
+        final first = await DebugDataSeeder.seedIfEmpty(
+          db: db,
+          ledgerProvider: ledger,
+          tempGroupPoolProvider: tempPools,
+        );
+        final initialTxCount = ledger.allTransactions.length;
+        final initialPoolCount = tempPools.pools.length;
 
-      final second = await DebugDataSeeder.seedIfEmpty(
-        db: db,
-        ledgerProvider: ledger,
-        tempGroupPoolProvider: tempPools,
-      );
+        final second = await DebugDataSeeder.seedIfEmpty(
+          db: db,
+          ledgerProvider: ledger,
+          tempGroupPoolProvider: tempPools,
+        );
 
-      expect(first, isTrue);
-      expect(second, isFalse);
-      expect(ledger.allTransactions.length, initialTxCount);
-      expect(tempPools.pools.length, initialPoolCount);
-    });
+        expect(first, isTrue);
+        expect(second, isFalse);
+        expect(ledger.allTransactions.length, initialTxCount);
+        expect(tempPools.pools.length, initialPoolCount);
+      },
+    );
 
     test('force: true wipes and re-seeds cleanly', () async {
       await DebugDataSeeder.seedIfEmpty(

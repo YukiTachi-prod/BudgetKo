@@ -412,7 +412,9 @@ class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
                             children: [
                               Expanded(
                                 child: _DatePickerPill(
-                                  key: const Key('analytics_custom_from_button'),
+                                  key: const Key(
+                                    'analytics_custom_from_button',
+                                  ),
                                   label: 'From',
                                   date: resolvedRange.start,
                                   onTap: () => _pickCustomDate(
@@ -707,7 +709,7 @@ class _BudgetAnalyticsTabState extends State<BudgetAnalyticsTab> {
                   ],
                 ),
               ),
-            ],
+          ],
         ],
       ),
     );

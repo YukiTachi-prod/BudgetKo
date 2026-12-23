@@ -227,9 +227,9 @@ void main() {
         expect(barData.spots.firstWhere((s) => s.x == 4.0).y, 80.0);
 
         final bottomTitles = lineChart.data.titlesData.bottomTitles;
-        final expectedStartText = DateFormat('dd/MM').format(
-          DateTime(2026, 11, 2),
-        );
+        final expectedStartText = DateFormat(
+          'dd/MM',
+        ).format(DateTime(2026, 11, 2));
         final titleWidget = bottomTitles.sideTitles.getTitlesWidget(
           0.0,
           TitleMeta(
@@ -477,7 +477,9 @@ void main() {
         expect(find.text('Expenses (Last 14 Days)'), findsOneWidget);
 
         // Tap increment button -> 15 days
-        await tester.tap(find.byKey(const Key('analytics_custom_days_increment')));
+        await tester.tap(
+          find.byKey(const Key('analytics_custom_days_increment')),
+        );
         await tester.pumpAndSettle();
         expect(find.text('Expenses (Last 15 Days)'), findsOneWidget);
 
@@ -540,10 +542,7 @@ void main() {
         );
         expect(find.text('Nov 10, 2026'), findsOneWidget);
         expect(find.text('Nov 20, 2026'), findsOneWidget);
-        expect(
-          find.text('Window: Nov 10 – Nov 20, 2026'),
-          findsOneWidget,
-        );
+        expect(find.text('Window: Nov 10 – Nov 20, 2026'), findsOneWidget);
       },
     );
   });

@@ -20,16 +20,19 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('Utility unit tests', () {
-    test('parseAmount handles plain numbers, expressions, and invalid input', () {
-      expect(parseAmount(''), 0.0);
-      expect(parseAmount('   '), 0.0);
-      expect(parseAmount('42'), 42.0);
-      expect(parseAmount(' 123.45 '), 123.45);
-      expect(parseAmount('100 + 50 - 25'), 125.0);
-      expect(parseAmount('1200 / 4'), 300.0);
-      expect(parseAmount('2.5 * 4'), 10.0);
-      expect(parseAmount('not-a-number'), 0.0);
-    });
+    test(
+      'parseAmount handles plain numbers, expressions, and invalid input',
+      () {
+        expect(parseAmount(''), 0.0);
+        expect(parseAmount('   '), 0.0);
+        expect(parseAmount('42'), 42.0);
+        expect(parseAmount(' 123.45 '), 123.45);
+        expect(parseAmount('100 + 50 - 25'), 125.0);
+        expect(parseAmount('1200 / 4'), 300.0);
+        expect(parseAmount('2.5 * 4'), 10.0);
+        expect(parseAmount('not-a-number'), 0.0);
+      },
+    );
 
     test('generateUuidV4 returns valid unique RFC 4122 v4 UUIDs', () {
       final uuidPattern = RegExp(
@@ -103,44 +106,47 @@ void main() {
       expect(ledger.totalExpenses, 100.0);
     });
 
-    test('updateLoan adjusts persisted balance when toggling paid status', () async {
-      final walletId = ledger.accounts.first.id;
-      await ledger.addLoan(
-        creditorName: 'Alice',
-        amount: 300.0,
-        remainingAmount: 300.0,
-        dueDate: DateTime.now().add(const Duration(days: 5)),
-        accountId: walletId,
-        isOutgoing: false,
-      );
+    test(
+      'updateLoan adjusts persisted balance when toggling paid status',
+      () async {
+        final walletId = ledger.accounts.first.id;
+        await ledger.addLoan(
+          creditorName: 'Alice',
+          amount: 300.0,
+          remainingAmount: 300.0,
+          dueDate: DateTime.now().add(const Duration(days: 5)),
+          accountId: walletId,
+          isOutgoing: false,
+        );
 
-      final loan = ledger.loans.single;
-      // Mark incoming debt paid -> deducts remainingAmount from account
-      await ledger.updateLoan(
-        loanId: loan.id,
-        creditorName: loan.creditorName,
-        amount: loan.amount,
-        remainingAmount: loan.remainingAmount,
-        dueDate: loan.dueDate,
-        isPaid: true,
-        accountId: walletId,
-        isOutgoing: false,
-      );
-      expect(ledger.accountById(walletId)?.currentBalance, 700.0);
+        final loan = ledger.loans.single;
+        // Mark incoming debt paid -> deducts remainingAmount from account
+        await ledger.updateLoan(
+          loanId: loan.id,
+          creditorName: loan.creditorName,
+          amount: loan.amount,
+          remainingAmount: loan.remainingAmount,
+          dueDate: loan.dueDate,
+          isPaid: true,
+          accountId: walletId,
+          isOutgoing: false,
+        );
+        expect(ledger.accountById(walletId)?.currentBalance, 700.0);
 
-      // Revert paid status -> restores remainingAmount
-      await ledger.updateLoan(
-        loanId: loan.id,
-        creditorName: loan.creditorName,
-        amount: loan.amount,
-        remainingAmount: loan.remainingAmount,
-        dueDate: loan.dueDate,
-        isPaid: false,
-        accountId: walletId,
-        isOutgoing: false,
-      );
-      expect(ledger.accountById(walletId)?.currentBalance, 1000.0);
-    });
+        // Revert paid status -> restores remainingAmount
+        await ledger.updateLoan(
+          loanId: loan.id,
+          creditorName: loan.creditorName,
+          amount: loan.amount,
+          remainingAmount: loan.remainingAmount,
+          dueDate: loan.dueDate,
+          isPaid: false,
+          accountId: walletId,
+          isOutgoing: false,
+        );
+        expect(ledger.accountById(walletId)?.currentBalance, 1000.0);
+      },
+    );
   });
 
   group('UI regression tests', () {

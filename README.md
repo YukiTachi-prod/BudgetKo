@@ -84,9 +84,6 @@ Ensure you have Flutter installed. See the [Flutter installation guide](https://
 | **Group Wallet & Collective Budget** | [`lib/screens/group_wallet_screen.dart`](lib/screens/group_wallet_screen.dart), [`lib/providers/group_wallet_provider.dart`](lib/providers/group_wallet_provider.dart) | `GroupWalletScreen`, `GroupWalletTab`, `GroupWalletProvider`, `GroupProfile`, `GroupTransaction` |
 | **Supabase Setup Scripts** | [`supabase_schema.sql`](supabase_schema.sql), [`lib/database/supabase_schema.sql`](lib/database/supabase_schema.sql) | DDL schema for `group_wallets`, `group_members`, `group_transactions`, RLS |
 
-> [!NOTE]
-> **Active vs. Archived Code**: All active application code lives in `lib/`. The `tasko_pivot/` directory contains archived legacy task management code from before the pivot. Do not modify `tasko_pivot/` unless explicitly instructed to restore legacy task features.
-
 ### Quality Assurance Rules
 
 **CRITICAL RULE FOR ALL AI AGENTS:** Before declaring any task as finished, you MUST run the following commands to ensure code quality and consistency:

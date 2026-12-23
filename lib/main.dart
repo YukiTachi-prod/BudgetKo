@@ -101,9 +101,9 @@ class BudgetKoApp extends StatelessWidget {
       darkTheme: AppTheme.dark(accentColor),
       builder: (context, child) {
         return MediaQuery(
-          data: MediaQuery.of(context).copyWith(
-            textScaler: TextScaler.linear(appearance.textScaleFactor),
-          ),
+          data: MediaQuery.of(
+            context,
+          ).copyWith(textScaler: TextScaler.linear(appearance.textScaleFactor)),
           child: child ?? const SizedBox.shrink(),
         );
       },

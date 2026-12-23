@@ -84,6 +84,7 @@ class _BudgetScreenState extends State<BudgetScreen>
       _isCheckingPatch = false;
     }
   }
+
   void _showAccountDialog(BuildContext context, [Account? accountToEdit]) {
     final nameCtrl = TextEditingController(text: accountToEdit?.name ?? '');
     final balanceCtrl = TextEditingController(
@@ -141,7 +142,10 @@ class _BudgetScreenState extends State<BudgetScreen>
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Account Color', style: theme.textTheme.labelLarge),
+                        Text(
+                          'Account Color',
+                          style: theme.textTheme.labelLarge,
+                        ),
                         GestureDetector(
                           onTap: () {
                             showDialog(

@@ -48,7 +48,10 @@ class _ExpensesTabState extends State<ExpensesTab> {
         )
         .toList();
 
-    final periodTotal = expenses.fold<double>(0.0, (sum, tx) => sum + tx.amount);
+    final periodTotal = expenses.fold<double>(
+      0.0,
+      (sum, tx) => sum + tx.amount,
+    );
 
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),

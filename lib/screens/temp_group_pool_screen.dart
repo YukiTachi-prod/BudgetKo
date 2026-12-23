@@ -1259,11 +1259,8 @@ class _TempGroupPoolScreenState extends State<TempGroupPoolScreen>
                         const SizedBox(width: 8),
                         if (resolved)
                           FilledButton.icon(
-                            onPressed: () =>
-                                provider.setParticipantChangeResolved(
-                                  person.id,
-                                  false,
-                                ),
+                            onPressed: () => provider
+                                .setParticipantChangeResolved(person.id, false),
                             icon: const Icon(Icons.check, size: 15),
                             label: const Text('Resolved'),
                             style: FilledButton.styleFrom(
@@ -1283,11 +1280,8 @@ class _TempGroupPoolScreenState extends State<TempGroupPoolScreen>
                           )
                         else
                           OutlinedButton(
-                            onPressed: () =>
-                                provider.setParticipantChangeResolved(
-                                  person.id,
-                                  true,
-                                ),
+                            onPressed: () => provider
+                                .setParticipantChangeResolved(person.id, true),
                             style: OutlinedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 12,

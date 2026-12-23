@@ -1118,7 +1118,13 @@ class DebugDataSeeder {
       ('Rin', 200.0, 175.0, TempGroupPool.defaultCashCategory, 'Iced latte'),
       ('Kai', 500.0, 195.0, TempGroupPool.defaultCashCategory, 'Caramel macch'),
       ('Bea', 165.0, 165.0, TempGroupPool.defaultECashCategory, 'Americano'),
-      ('Toby', 100.0, 210.0, TempGroupPool.defaultCashCategory, 'Matcha + cake'),
+      (
+        'Toby',
+        100.0,
+        210.0,
+        TempGroupPool.defaultCashCategory,
+        'Matcha + cake',
+      ),
       ('Eli', 300.0, 240.0, TempGroupPool.defaultECashCategory, 'Cold brew'),
       ('Zoe', 200.0, 185.0, TempGroupPool.defaultCashCategory, 'Mocha'),
     ];

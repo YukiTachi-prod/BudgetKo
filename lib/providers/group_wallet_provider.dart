@@ -453,8 +453,7 @@ DROP POLICY IF EXISTS "Public access on group_wallet_delete_votes" ON group_wall
 CREATE POLICY "Public access on group_wallet_delete_votes" ON group_wallet_delete_votes FOR ALL USING (true) WITH CHECK (true);
 ''';
 
-  static const String manualSetupSql =
-      '''$schemaSql
+  static const String manualSetupSql = '''$schemaSql
 -- Helper RPC for automated migrations
 CREATE OR REPLACE FUNCTION exec_sql(query text) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER AS \$\$ BEGIN EXECUTE query; END; \$\$;

@@ -5,8 +5,12 @@ class AppTheme {
 
   // ── Color Tokens: Light (Smooth Minimalism & Flat Design) ────────
   static const Color lightBg = Color(0xFFF6F7F9); // Crisp soft canvas
-  static const Color lightCard = Color(0xFFFFFFFF); // Pure flat elevated surface
-  static const Color lightSurfaceSubtle = Color(0xFFEDF0F5); // Tonal recessed fill
+  static const Color lightCard = Color(
+    0xFFFFFFFF,
+  ); // Pure flat elevated surface
+  static const Color lightSurfaceSubtle = Color(
+    0xFFEDF0F5,
+  ); // Tonal recessed fill
   static const Color lightBorder = Color(0xFFE6E9F0); // Hairline subtle border
   static const Color lightText = Color(0xFF141820); // Deep ink charcoal
   static const Color lightSubtext = Color(0xFF68707E); // Calm slate gray
@@ -15,7 +19,9 @@ class AppTheme {
   // ── Color Tokens: Dark (Velvet Obsidian Minimalism) ──────────────
   static const Color darkBg = Color(0xFF0F1115); // Deep matte obsidian
   static const Color darkCard = Color(0xFF181B22); // Smooth slate surface
-  static const Color darkSurfaceSubtle = Color(0xFF222631); // Tonal recessed fill
+  static const Color darkSurfaceSubtle = Color(
+    0xFF222631,
+  ); // Tonal recessed fill
   static const Color darkBorder = Color(0xFF272B36); // Subtle hairline border
   static const Color darkText = Color(0xFFF3F5F8); // Crisp soft white
   static const Color darkSubtext = Color(0xFF8E96A4); // Cool muted slate
@@ -24,38 +30,38 @@ class AppTheme {
   // ── Semantic Status Colors (Flat & Accessible) ───────────────────
   static Color incomeColor(Brightness brightness) =>
       brightness == Brightness.dark
-          ? const Color(0xFF4ADE80)
-          : const Color(0xFF16A34A);
+      ? const Color(0xFF4ADE80)
+      : const Color(0xFF16A34A);
 
   static Color expenseColor(Brightness brightness) =>
       brightness == Brightness.dark
-          ? const Color(0xFFF87171)
-          : const Color(0xFFE04556);
+      ? const Color(0xFFF87171)
+      : const Color(0xFFE04556);
 
   static Color transferColor(Brightness brightness) =>
       brightness == Brightness.dark
-          ? const Color(0xFF60A5FA)
-          : const Color(0xFF2F6FED);
+      ? const Color(0xFF60A5FA)
+      : const Color(0xFF2F6FED);
 
   static Color warningColor(Brightness brightness) =>
       brightness == Brightness.dark
-          ? const Color(0xFFFBBF24)
-          : const Color(0xFFD97706);
+      ? const Color(0xFFFBBF24)
+      : const Color(0xFFD97706);
 
   static Color resolvedColor(Brightness brightness) =>
       brightness == Brightness.dark
-          ? const Color(0xFF2DD4BF)
-          : const Color(0xFF0D9488);
+      ? const Color(0xFF2DD4BF)
+      : const Color(0xFF0D9488);
 
   static Color surfaceSubtle(BuildContext context) =>
       Theme.of(context).brightness == Brightness.dark
-          ? darkSurfaceSubtle
-          : lightSurfaceSubtle;
+      ? darkSurfaceSubtle
+      : lightSurfaceSubtle;
 
   static Color contrastOn(Color color) =>
       ThemeData.estimateBrightnessForColor(color) == Brightness.dark
-          ? Colors.white
-          : const Color(0xFF141820);
+      ? Colors.white
+      : const Color(0xFF141820);
 
   // ── Smooth Corner Radii ──────────────────────────────────────────
   static const double radius = 18.0;
@@ -441,7 +447,9 @@ class AppTheme {
         ),
       ),
       snackBarTheme: SnackBarThemeData(
-        backgroundColor: isDark ? const Color(0xFF282D3A) : const Color(0xFF1A1F2B),
+        backgroundColor: isDark
+            ? const Color(0xFF282D3A)
+            : const Color(0xFF1A1F2B),
         contentTextStyle: const TextStyle(
           fontFamily: fontFamily,
           color: Colors.white,
