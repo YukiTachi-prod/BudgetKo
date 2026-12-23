@@ -294,10 +294,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        expect(
-          find.text('50% spent more on food than prior 7 days'),
-          findsOneWidget,
-        );
+        expect(find.text('50% / 7 days'), findsOneWidget);
+        expect(find.byIcon(Icons.trending_up), findsOneWidget);
       },
     );
 

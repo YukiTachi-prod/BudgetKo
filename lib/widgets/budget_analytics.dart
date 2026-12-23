@@ -21,6 +21,119 @@ class _CategoryTrend {
   });
 }
 
+class _StorageBarSegment {
+  final Color color;
+  final double value;
+
+  const _StorageBarSegment({required this.color, required this.value});
+}
+
+class _StackedStorageBar extends StatelessWidget {
+  static const double _barHeight = 16.0;
+
+  final List<_StorageBarSegment> segments;
+  final double totalCapacity;
+
+  const _StackedStorageBar({
+    super.key,
+    required this.segments,
+    required this.totalCapacity,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final trackColor = AppTheme.surfaceSubtle(context);
+    final activeSegments = segments.where((s) => s.value > 0).toList();
+
+    if (activeSegments.isEmpty || totalCapacity <= 0) {
+      return Container(
+        height: _barHeight,
+        decoration: BoxDecoration(
+          color: trackColor,
+          borderRadius: BorderRadius.circular(AppTheme.pillRadius),
+        ),
+      );
+    }
+
+    const int scale = 10000;
+    final usedTotal = activeSegments.fold<double>(
+      0.0,
+      (sum, seg) => sum + seg.value,
+    );
+    final effectiveCapacity = totalCapacity > usedTotal
+        ? totalCapacity
+        : usedTotal;
+    final remaining = (effectiveCapacity - usedTotal).clamp(
+      0.0,
+      effectiveCapacity,
+    );
+    final remainingFlex = ((remaining / effectiveCapacity) * scale).round();
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final showGaps =
+            activeSegments.length > 1 &&
+            constraints.maxWidth >= activeSegments.length * 8;
+        final children = <Widget>[];
+
+        for (var i = 0; i < activeSegments.length; i++) {
+          final seg = activeSegments[i];
+          final flex = ((seg.value / effectiveCapacity) * scale).round().clamp(
+            1,
+            scale,
+          );
+          if (i > 0 && showGaps) {
+            children.add(
+              SizedBox(
+                width: 2,
+                height: _barHeight,
+                child: ColoredBox(color: theme.cardColor),
+              ),
+            );
+          }
+          children.add(
+            Expanded(
+              flex: flex,
+              child: ColoredBox(
+                color: seg.color,
+                child: const SizedBox(height: _barHeight),
+              ),
+            ),
+          );
+        }
+
+        if (remainingFlex > 0) {
+          if (showGaps) {
+            children.add(
+              SizedBox(
+                width: 2,
+                height: _barHeight,
+                child: ColoredBox(color: theme.cardColor),
+              ),
+            );
+          }
+          children.add(Expanded(flex: remainingFlex, child: const SizedBox()));
+        }
+
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(AppTheme.pillRadius),
+          child: ColoredBox(
+            color: trackColor,
+            child: SizedBox(
+              height: _barHeight,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: children,
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 class _AnalyticsPeriodSnapshot {
   final AnalyticsDateRange? resolvedRange;
   final String filterLabel;
@@ -163,15 +276,17 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
     BudgetCategory c,
     _AnalyticsPeriodSnapshot snapshot,
   ) {
-    final periodLabel = widget.dateFilter.priorPeriodLabel();
-    if (snapshot.resolvedRange == null || !snapshot.hasPriorData) {
+    final range = snapshot.resolvedRange;
+    if (range == null || !snapshot.hasPriorData) {
       return const _CategoryTrend(
         hasEnoughData: false,
-        message: 'Not enough data',
+        message: 'No prior data',
         isIncrease: false,
       );
     }
 
+    final days = range.dayCount;
+    final periodSpan = days == 1 ? '1 day' : '$days days';
     final currentAmount = snapshot.currentCategoryTotals[c.id] ?? 0.0;
     final priorAmount = snapshot.priorCategoryTotals[c.id] ?? 0.0;
 
@@ -179,13 +294,13 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
       if (currentAmount > 0) {
         return _CategoryTrend(
           hasEnoughData: true,
-          message: 'New spending on ${c.name.toLowerCase()} vs $periodLabel',
+          message: 'New / $periodSpan',
           isIncrease: true,
         );
       }
       return _CategoryTrend(
         hasEnoughData: true,
-        message: 'No spending on ${c.name.toLowerCase()} in this period',
+        message: '0% / $periodSpan',
         isIncrease: false,
       );
     }
@@ -197,22 +312,20 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
     if (diff > 0) {
       return _CategoryTrend(
         hasEnoughData: true,
-        message:
-            '$absPercent% spent more on ${c.name.toLowerCase()} than $periodLabel',
+        message: '$absPercent% / $periodSpan',
         isIncrease: true,
       );
     }
     if (diff < 0) {
       return _CategoryTrend(
         hasEnoughData: true,
-        message:
-            '$absPercent% spent less on ${c.name.toLowerCase()} than $periodLabel',
+        message: '$absPercent% / $periodSpan',
         isIncrease: false,
       );
     }
     return _CategoryTrend(
       hasEnoughData: true,
-      message: 'Same spending on ${c.name.toLowerCase()} as $periodLabel',
+      message: '0% / $periodSpan',
       isIncrease: false,
     );
   }
@@ -407,7 +520,7 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
   Widget _buildTrendRow(ThemeData theme, _CategoryTrend trend) {
     if (!trend.hasEnoughData) {
       return Text(
-        'Not enough data',
+        'No prior data',
         style: TextStyle(
           fontSize: 11,
           color: theme.colorScheme.onSurface.withValues(alpha: 0.5),
@@ -446,6 +559,165 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
     );
   }
 
+  String _formatSharePercent(double value, double total) {
+    if (total <= 0 || value <= 0) return '0%';
+    final pct = (value / total) * 100;
+    if (pct < 1) return '<1%';
+    return '${pct.toStringAsFixed(0)}%';
+  }
+
+  Widget _buildBudgetUsageSection(
+    BuildContext context, {
+    required ThemeData theme,
+    required String currency,
+    required String filterLabel,
+    required int dayCount,
+    required _AnalyticsPeriodSnapshot snapshot,
+  }) {
+    final budgeted = <({BudgetCategory category, double spent, double limit})>[];
+    double totalSpent = 0.0;
+    double totalLimit = 0.0;
+
+    for (final c in widget.categories) {
+      double? baseLimit;
+      String basePeriod = '';
+      if (c.dailyBudgetLimit != null) {
+        baseLimit = c.dailyBudgetLimit;
+        basePeriod = 'Daily';
+      } else if (c.weeklyBudgetLimit != null) {
+        baseLimit = c.weeklyBudgetLimit;
+        basePeriod = 'Weekly';
+      } else if (c.monthlyBudgetLimit != null) {
+        baseLimit = c.monthlyBudgetLimit;
+        basePeriod = 'Monthly';
+      }
+      if (baseLimit == null) continue;
+
+      final double limit;
+      if (basePeriod == 'Daily') {
+        limit = baseLimit * dayCount;
+      } else if (basePeriod == 'Weekly') {
+        limit = baseLimit * (dayCount / 7.0);
+      } else {
+        limit = baseLimit * (dayCount / 30.0);
+      }
+
+      final spent = widget.categoryExpenses[c.id] ?? 0.0;
+      totalSpent += spent;
+      totalLimit += limit;
+      budgeted.add((category: c, spent: spent, limit: limit));
+    }
+
+    if (budgeted.isEmpty) return const SizedBox.shrink();
+
+    final sortedForBar = [...budgeted]
+      ..sort((a, b) => b.spent.compareTo(a.spent));
+    final totalUsedPct = totalLimit > 0
+        ? ((totalSpent / totalLimit) * 100).toStringAsFixed(0)
+        : '0';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 6.0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Text(
+                  'Budget Usage ($filterLabel)',
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '$currency${totalSpent.toStringAsFixed(2)} / $currency${totalLimit.toStringAsFixed(2)} ($totalUsedPct%)',
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurface,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          _StackedStorageBar(
+            key: const Key('budget_limits_stacked_bar'),
+            segments: sortedForBar
+                .map(
+                  (entry) => _StorageBarSegment(
+                    color: Color(entry.category.colorHex),
+                    value: entry.spent,
+                  ),
+                )
+                .toList(),
+            totalCapacity: totalLimit > totalSpent ? totalLimit : totalSpent,
+          ),
+          const SizedBox(height: 12),
+          ...budgeted.map((entry) {
+            final c = entry.category;
+            final ratio = entry.limit > 0 ? entry.spent / entry.limit : 0.0;
+            Color statusColor = theme.colorScheme.onSurface;
+            if (ratio > 0.9) {
+              statusColor = AppTheme.expenseColor(theme.brightness);
+            } else if (ratio > 0.75) {
+              statusColor = AppTheme.warningColor(theme.brightness);
+            }
+
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 5.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 10,
+                        height: 10,
+                        decoration: BoxDecoration(
+                          color: Color(c.colorHex),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          c.name,
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        '$currency${entry.spent.toStringAsFixed(2)} / $currency${entry.limit.toStringAsFixed(2)}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: statusColor,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 2),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 18),
+                    child: _buildTrendRow(theme, _getCategoryTrend(c, snapshot)),
+                  ),
+                ],
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final currency = context.watch<SettingsProvider>().currency;
@@ -458,92 +730,14 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
 
     return Column(
       children: [
-        ...widget.categories
-            .where(
-              (c) =>
-                  c.monthlyBudgetLimit != null ||
-                  c.weeklyBudgetLimit != null ||
-                  c.dailyBudgetLimit != null,
-            )
-            .map((c) {
-              final spent = widget.categoryExpenses[c.id] ?? 0.0;
-              double baseLimit = 0.0;
-              String basePeriod = '';
-              if (c.dailyBudgetLimit != null) {
-                baseLimit = c.dailyBudgetLimit!;
-                basePeriod = 'Daily';
-              } else if (c.weeklyBudgetLimit != null) {
-                baseLimit = c.weeklyBudgetLimit!;
-                basePeriod = 'Weekly';
-              } else if (c.monthlyBudgetLimit != null) {
-                baseLimit = c.monthlyBudgetLimit!;
-                basePeriod = 'Monthly';
-              }
-
-              double limit = baseLimit;
-              if (basePeriod == 'Daily') {
-                limit = baseLimit * dayCount;
-              } else if (basePeriod == 'Weekly') {
-                limit = baseLimit * (dayCount / 7.0);
-              } else if (basePeriod == 'Monthly') {
-                limit = baseLimit * (dayCount / 30.0);
-              }
-
-              final percent = limit > 0 ? (spent / limit).clamp(0.0, 1.0) : 0.0;
-
-              Color progressColor = AppTheme.incomeColor(theme.brightness);
-              if (percent > 0.9) {
-                progressColor = AppTheme.expenseColor(theme.brightness);
-              } else if (percent > 0.75) {
-                progressColor = AppTheme.warningColor(theme.brightness);
-              }
-
-              return Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 8.0,
-                  vertical: 8.0,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Expanded(
-                          child: Text(
-                            '${c.name} ($filterLabel)',
-                            style: TextStyle(
-                              color: Color(c.colorHex),
-                              fontWeight: FontWeight.w600,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          '$currency${spent.toStringAsFixed(2)} / $currency${limit.toStringAsFixed(2)}',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurface,
-                            fontWeight: FontWeight.w600,
-                            fontFeatures: const [FontFeature.tabularFigures()],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 8),
-                    LinearProgressIndicator(
-                      value: percent,
-                      color: progressColor,
-                      backgroundColor: AppTheme.surfaceSubtle(context),
-                      minHeight: 8,
-                      borderRadius: BorderRadius.circular(AppTheme.pillRadius),
-                    ),
-                    const SizedBox(height: 4),
-                    _buildTrendRow(theme, _getCategoryTrend(c, snapshot)),
-                  ],
-                ),
-              );
-            }),
+        _buildBudgetUsageSection(
+          context,
+          theme: theme,
+          currency: currency,
+          filterLabel: filterLabel,
+          dayCount: dayCount,
+          snapshot: snapshot,
+        ),
         const SizedBox(height: 16),
         SizedBox(
           height: 250,
@@ -657,10 +851,13 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
                                         ),
                                       ),
                                       borderData: FlBorderData(show: false),
+                                      minY: 0,
                                       lineBarsData: [
                                         LineChartBarData(
                                           spots: spots,
-                                          isCurved: false,
+                                          isCurved: true,
+                                          curveSmoothness: 0.35,
+                                          preventCurveOverShooting: true,
                                           color: theme.colorScheme.primary,
                                           barWidth: 3,
                                           isStrokeCapRound: true,
@@ -841,7 +1038,7 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
 
         const SizedBox(height: 24),
         SizedBox(
-          height: 290,
+          height: 310,
           child: Stack(
             children: [
               PageView.builder(
@@ -850,15 +1047,19 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
                 itemBuilder: (context, index) {
                   final pageType = index % 2;
                   if (pageType == 0) {
-                    // Horizontal bar chart for account balances
-                    final activeAccounts = widget.accounts
-                        .where((a) => a.currentBalance > 0)
-                        .toList();
-                    final maxBalance = activeAccounts.isEmpty
-                        ? 0.0
-                        : activeAccounts
-                              .map((a) => a.currentBalance)
-                              .reduce((a, b) => a > b ? a : b);
+                    // Phone-storage-style stacked bar for account balances
+                    final activeAccounts =
+                        widget.accounts
+                            .where((a) => a.currentBalance > 0)
+                            .toList()
+                          ..sort(
+                            (a, b) =>
+                                b.currentBalance.compareTo(a.currentBalance),
+                          );
+                    final totalBalance = activeAccounts.fold<double>(
+                      0.0,
+                      (sum, a) => sum + a.currentBalance,
+                    );
 
                     return Column(
                       children: [
@@ -866,7 +1067,39 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
                           'Account Balances',
                           style: theme.textTheme.titleMedium,
                         ),
-                        const SizedBox(height: 16),
+                        if (activeAccounts.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            '$currency${totalBalance.toStringAsFixed(2)} total',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.secondary,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12.0,
+                            ),
+                            child: _StackedStorageBar(
+                              key: const Key('account_balances_stacked_bar'),
+                              segments: activeAccounts
+                                  .map(
+                                    (a) => _StorageBarSegment(
+                                      color: Color(a.colorHex),
+                                      value: a.currentBalance,
+                                    ),
+                                  )
+                                  .toList(),
+                              totalCapacity: totalBalance,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                        ] else
+                          const SizedBox(height: 16),
                         Expanded(
                           child: activeAccounts.isEmpty
                               ? const Center(
@@ -878,46 +1111,63 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
                                   itemCount: activeAccounts.length,
                                   itemBuilder: (context, idx) {
                                     final a = activeAccounts[idx];
-                                    final percent = maxBalance > 0
-                                        ? (a.currentBalance / maxBalance).clamp(
-                                            0.0,
-                                            1.0,
-                                          )
-                                        : 0.0;
+                                    final share = _formatSharePercent(
+                                      a.currentBalance,
+                                      totalBalance,
+                                    );
                                     return Padding(
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 16.0,
-                                        vertical: 8.0,
+                                        horizontal: 14.0,
+                                        vertical: 6.0,
                                       ),
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
+                                      child: Row(
                                         children: [
-                                          Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.spaceBetween,
-                                            children: [
-                                              Text(
-                                                a.name,
-                                                style: TextStyle(
-                                                  color: Color(a.colorHex),
-                                                  fontWeight: FontWeight.bold,
-                                                ),
-                                              ),
-                                              Text(
-                                                '$currency${a.currentBalance.toStringAsFixed(2)}',
-                                              ),
-                                            ],
+                                          Container(
+                                            width: 10,
+                                            height: 10,
+                                            decoration: BoxDecoration(
+                                              color: Color(a.colorHex),
+                                              borderRadius:
+                                                  BorderRadius.circular(3),
+                                            ),
                                           ),
-                                          const SizedBox(height: 8),
-                                          LinearProgressIndicator(
-                                            value: percent,
-                                            color: Color(a.colorHex),
-                                            backgroundColor:
-                                                AppTheme.surfaceSubtle(context),
-                                            minHeight: 8,
-                                            borderRadius: BorderRadius.circular(
-                                              AppTheme.pillRadius,
+                                          const SizedBox(width: 10),
+                                          Expanded(
+                                            child: Text(
+                                              a.name,
+                                              style: theme.textTheme.bodyMedium
+                                                  ?.copyWith(
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                          ),
+                                          const SizedBox(width: 8),
+                                          Text(
+                                            '$currency${a.currentBalance.toStringAsFixed(2)}',
+                                            style: theme.textTheme.bodyMedium
+                                                ?.copyWith(
+                                                  fontWeight: FontWeight.w600,
+                                                  fontFeatures: const [
+                                                    FontFeature.tabularFigures(),
+                                                  ],
+                                                ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          SizedBox(
+                                            width: 36,
+                                            child: Text(
+                                              share,
+                                              textAlign: TextAlign.right,
+                                              style: theme.textTheme.labelSmall
+                                                  ?.copyWith(
+                                                    color: theme
+                                                        .colorScheme
+                                                        .secondary,
+                                                    fontFeatures: const [
+                                                      FontFeature.tabularFigures(),
+                                                    ],
+                                                  ),
                                             ),
                                           ),
                                         ],
@@ -929,17 +1179,23 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
                       ],
                     );
                   } else {
-                    // Horizontal bar chart for expense categories
-                    final activeCategories = widget.categories
-                        .where(
-                          (c) => (widget.categoryExpenses[c.id] ?? 0.0) > 0,
-                        )
-                        .toList();
-                    final maxExpense = activeCategories.isEmpty
-                        ? 0.0
-                        : activeCategories
-                              .map((c) => widget.categoryExpenses[c.id] ?? 0.0)
-                              .reduce((a, b) => a > b ? a : b);
+                    // Phone-storage-style stacked bar for expense categories
+                    final activeCategories =
+                        widget.categories
+                            .where(
+                              (c) => (widget.categoryExpenses[c.id] ?? 0.0) > 0,
+                            )
+                            .toList()
+                          ..sort(
+                            (a, b) => (widget.categoryExpenses[b.id] ?? 0.0)
+                                .compareTo(
+                                  widget.categoryExpenses[a.id] ?? 0.0,
+                                ),
+                          );
+                    final totalExpense = activeCategories.fold<double>(
+                      0.0,
+                      (sum, c) => sum + (widget.categoryExpenses[c.id] ?? 0.0),
+                    );
 
                     return Column(
                       children: [
@@ -947,6 +1203,19 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
                           'Expense Categories',
                           style: theme.textTheme.titleMedium,
                         ),
+                        if (activeCategories.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            '$currency${totalExpense.toStringAsFixed(2)} spent',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.secondary,
+                              fontWeight: FontWeight.w600,
+                              fontFeatures: const [
+                                FontFeature.tabularFigures(),
+                              ],
+                            ),
+                          ),
+                        ],
                         if (!snapshot.hasPriorData) ...[
                           const SizedBox(height: 4),
                           Text(
@@ -960,7 +1229,28 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
                             ),
                           ),
                         ],
-                        const SizedBox(height: 12),
+                        if (activeCategories.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12.0,
+                            ),
+                            child: _StackedStorageBar(
+                              key: const Key('expense_categories_stacked_bar'),
+                              segments: activeCategories
+                                  .map(
+                                    (c) => _StorageBarSegment(
+                                      color: Color(c.colorHex),
+                                      value:
+                                          widget.categoryExpenses[c.id] ?? 0.0,
+                                    ),
+                                  )
+                                  .toList(),
+                              totalCapacity: totalExpense,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 10),
                         Expanded(
                           child: activeCategories.isEmpty
                               ? const Center(
@@ -974,9 +1264,10 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
                                     final c = activeCategories[idx];
                                     final amount =
                                         widget.categoryExpenses[c.id] ?? 0.0;
-                                    final percent = maxExpense > 0
-                                        ? (amount / maxExpense).clamp(0.0, 1.0)
-                                        : 0.0;
+                                    final share = _formatSharePercent(
+                                      amount,
+                                      totalExpense,
+                                    );
                                     final trend = _getCategoryTrend(
                                       c,
                                       snapshot,
@@ -984,45 +1275,81 @@ class _BudgetAnalyticsState extends State<BudgetAnalytics> {
 
                                     return Padding(
                                       padding: const EdgeInsets.symmetric(
-                                        horizontal: 16.0,
-                                        vertical: 6.0,
+                                        horizontal: 14.0,
+                                        vertical: 5.0,
                                       ),
                                       child: Column(
                                         crossAxisAlignment:
                                             CrossAxisAlignment.start,
                                         children: [
                                           Row(
-                                            mainAxisAlignment:
-                                                MainAxisAlignment.spaceBetween,
                                             children: [
-                                              Text(
-                                                c.name,
-                                                style: TextStyle(
+                                              Container(
+                                                width: 10,
+                                                height: 10,
+                                                decoration: BoxDecoration(
                                                   color: Color(c.colorHex),
-                                                  fontWeight: FontWeight.bold,
+                                                  borderRadius:
+                                                      BorderRadius.circular(3),
                                                 ),
                                               ),
+                                              const SizedBox(width: 10),
+                                              Expanded(
+                                                child: Text(
+                                                  c.name,
+                                                  style: theme
+                                                      .textTheme
+                                                      .bodyMedium
+                                                      ?.copyWith(
+                                                        fontWeight:
+                                                            FontWeight.w600,
+                                                      ),
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
                                               Text(
                                                 '$currency${amount.toStringAsFixed(2)}',
-                                                style: const TextStyle(
-                                                  fontWeight: FontWeight.w600,
+                                                style: theme
+                                                    .textTheme
+                                                    .bodyMedium
+                                                    ?.copyWith(
+                                                      fontWeight:
+                                                          FontWeight.w600,
+                                                      fontFeatures: const [
+                                                        FontFeature.tabularFigures(),
+                                                      ],
+                                                    ),
+                                              ),
+                                              const SizedBox(width: 6),
+                                              SizedBox(
+                                                width: 36,
+                                                child: Text(
+                                                  share,
+                                                  textAlign: TextAlign.right,
+                                                  style: theme
+                                                      .textTheme
+                                                      .labelSmall
+                                                      ?.copyWith(
+                                                        color: theme
+                                                            .colorScheme
+                                                            .secondary,
+                                                        fontFeatures: const [
+                                                          FontFeature.tabularFigures(),
+                                                        ],
+                                                      ),
                                                 ),
                                               ),
                                             ],
                                           ),
-                                          const SizedBox(height: 6),
-                                          LinearProgressIndicator(
-                                            value: percent,
-                                            color: Color(c.colorHex),
-                                            backgroundColor:
-                                                AppTheme.surfaceSubtle(context),
-                                            minHeight: 7,
-                                            borderRadius: BorderRadius.circular(
-                                              AppTheme.pillRadius,
+                                          const SizedBox(height: 2),
+                                          Padding(
+                                            padding: const EdgeInsets.only(
+                                              left: 20,
                                             ),
+                                            child: _buildTrendRow(theme, trend),
                                           ),
-                                          const SizedBox(height: 4),
-                                          _buildTrendRow(theme, trend),
                                         ],
                                       ),
                                     );

@@ -190,20 +190,4 @@ class AnalyticsDateFilter {
         return '${DateFormat('MMM d, y').format(range.start)} – ${DateFormat('MMM d, y').format(range.end)}';
     }
   }
-
-  String priorPeriodLabel() {
-    switch (type) {
-      case AnalyticsFilterType.today:
-        return 'yesterday';
-      case AnalyticsFilterType.last7Days:
-        return 'prior 7 days';
-      case AnalyticsFilterType.last30Days:
-        return 'prior 30 days';
-      case AnalyticsFilterType.lastXDays:
-        final days = effectiveCustomDays;
-        return days == 1 ? 'yesterday' : 'prior $days days';
-      case AnalyticsFilterType.customRange:
-        return 'prior period';
-    }
-  }
 }

@@ -145,6 +145,8 @@ void main() {
 
         final lineChart = tester.widget<LineChart>(lineChartFinder);
         final barData = lineChart.data.lineBarsData.first;
+        expect(barData.isCurved, isTrue);
+        expect(barData.preventCurveOverShooting, isTrue);
         expect(barData.spots.length, 7);
 
         expect(barData.spots.firstWhere((s) => s.x == 2.0).y, 25.0);
@@ -293,6 +295,121 @@ void main() {
       expect(find.text("Today's Total"), findsOneWidget);
       expect(find.textContaining('42.50'), findsOneWidget);
     });
+
+    testWidgets(
+      'merges budget limits, account balances, and expense categories into phone-storage-style stacked progress bars',
+      (tester) async {
+        final tx1 = LedgerTransaction(
+          id: 10,
+          amount: 300.0,
+          date: fixedNow,
+          transactionType: TransactionType.expense.index,
+          fromAccountId: 1,
+          categoryId: 1,
+        );
+        final tx2 = LedgerTransaction(
+          id: 11,
+          amount: 100.0,
+          date: fixedNow,
+          transactionType: TransactionType.expense.index,
+          fromAccountId: 2,
+          categoryId: 2,
+        );
+
+        const accounts = [
+          Account(
+            id: 1,
+            name: 'Cash',
+            iconCodePoint: 0xe000,
+            colorHex: 0xFF3B82F6,
+            initialBalance: 750.0,
+            currentBalance: 750.0,
+            minBalance: 0.0,
+          ),
+          Account(
+            id: 2,
+            name: 'Bank',
+            iconCodePoint: 0xe000,
+            colorHex: 0xFF10B981,
+            initialBalance: 250.0,
+            currentBalance: 250.0,
+            minBalance: 0.0,
+          ),
+        ];
+
+        const categories = [
+          BudgetCategory(
+            id: 1,
+            name: 'Food',
+            iconCodePoint: 0xe000,
+            colorHex: 0xFFF97316,
+            isExpense: true,
+            monthlyBudgetLimit: 600.0,
+          ),
+          BudgetCategory(
+            id: 2,
+            name: 'Transport',
+            iconCodePoint: 0xe000,
+            colorHex: 0xFF8B5CF6,
+            isExpense: true,
+            monthlyBudgetLimit: 400.0,
+          ),
+        ];
+
+        await tester.pumpWidget(
+          MaterialApp(
+            home: ChangeNotifierProvider(
+              create: (_) => SettingsProvider(),
+              child: Scaffold(
+                body: SingleChildScrollView(
+                  child: BudgetAnalytics(
+                    accounts: accounts,
+                    categories: categories,
+                    categoryExpenses: const {1: 300.0, 2: 100.0},
+                    recentTransactions: [tx1, tx2],
+                    allTransactions: [tx1, tx2],
+                    dateFilter: const AnalyticsDateFilter.last30Days(),
+                    now: fixedNow,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // No legacy per-row LinearProgressIndicators remain in BudgetAnalytics
+        expect(find.byType(LinearProgressIndicator), findsNothing);
+
+        // Merged Budget Usage stacked bar
+        expect(
+          find.byKey(const Key('budget_limits_stacked_bar')),
+          findsOneWidget,
+        );
+        expect(find.text('Budget Usage (Last 30 Days)'), findsOneWidget);
+
+        // Merged Account Balances stacked bar (75% Cash / 25% Bank)
+        expect(
+          find.byKey(const Key('account_balances_stacked_bar')),
+          findsOneWidget,
+        );
+        expect(find.text('75%'), findsOneWidget);
+        expect(find.text('25%'), findsOneWidget);
+
+        // Tap right half of the bottom switcher to view Expense Categories stacked bar
+        final balancesCenter = tester.getCenter(find.text('Account Balances'));
+        await tester.tapAt(Offset(balancesCenter.dx + 80, balancesCenter.dy));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const Key('expense_categories_stacked_bar')),
+          findsOneWidget,
+        );
+        expect(find.text('Expense Categories'), findsOneWidget);
+        expect(find.text('75%'), findsOneWidget);
+        expect(find.text('25%'), findsOneWidget);
+      },
+    );
   });
 
   group('BudgetAnalyticsTab filter UI tests', () {
